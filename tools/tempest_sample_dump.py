@@ -7,7 +7,7 @@ main processor from a Tempest running our *dump patch*, reassembles and 7-bit-un
 stream, verifies it, and writes a raw chip image. When this was written that chip was taken
 for the sample memory; it is the store of sounds, beats and projects. The tools that read the
 sample memory (tempest_sam_dump.py, the sample manager) use the packing from here.
-The dump command used by this receiver is absent from Afterstorm 0.9.
+The dump command used by this receiver is absent from Afterstorm.
 
 This script is also the authoritative definition of the DUMP WIRE FORMAT v1 that the
 firmware side must implement. The firmware reuses the stock SysEx TX primitives

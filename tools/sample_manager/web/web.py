@@ -9,23 +9,26 @@ sys.path[:0] = ["/app/tools/sample_manager", "/app/tools", "/app/tools/patcher"]
 import bridge, first
 first.background = lambda work: None; first.Setup.web = True
 import manager as M, tempest_audio as A, tempest_sam_dump as T
-DATA = "/data"; answers = {}; count = [0]; late = set(); WAIT = 30               # late: requests nobody waits for any more; WAIT: seconds for an answer of the page once a file may be on its way
+DATA = "/data"; answers = {}; count = [0]; due = set(); WAIT = 30                # due: the requests that are waited for, an answer to any other is dropped; WAIT: seconds for each answer of the page once a file may be on its way (a page that stays silent is asked once more at the end, for the release of "keep awake": about a minute in all)
 def look(ms, midi):
     """Waits until a MIDI message is there (if midi), a request was answered, or the time is over."""
     k = bridge.wait(ms, midi)
     if k & 2: serve(bytes(bridge.request().to_py()))
     return k
 def pause(s):
-    end = time.time() + s
-    while (left := end - time.time()) > 0: look(left * 1000, False)
+    end = time.monotonic() + s
+    while (left := end - time.monotonic()) > 0: look(left * 1000, False)
 time.sleep = pause
 def ask(what, body=b"", timeout=None, **k):
     """Something only the page can do -> (its answer, bytes)."""
-    count[0] += 1; n = count[0]; bridge.call(n, what, json.dumps(k), body); end = timeout and time.time() + timeout
-    while n not in answers:
-        if end and time.time() > end: late.add(n); raise OSError("The browser did not answer (%s)." % what)
-        look(1000, False)
-    head, body = answers.pop(n)
+    count[0] += 1; n = count[0]; due.add(n)
+    try:
+        bridge.call(n, what, json.dumps(k), body); end = timeout and time.monotonic() + timeout
+        while n not in answers:
+            if end and time.monotonic() > end: raise OSError("The browser did not answer (%s)." % what)
+            look(1000, False)
+        head, body = answers[n]
+    finally: due.discard(n); answers.pop(n, None)
     if head.get("error"): raise first.Problem(head["error"])
     return head, body
 # --- MIDI ------------------------------------------------------------------------------------------------------------
@@ -39,12 +42,12 @@ class Link(T.MidiLink):
     def post(s, cmd, extra=b""): bridge.midi(bytes([0xF0, 1, 0x28, cmd]) + bytes(extra) + b"\xF7")
     def clear(s): bridge.clear()
     def reply(s, timeout=2.0):
-        end = time.time() + timeout
+        end = time.monotonic() + timeout
         while True:
             while (r := bridge.message()) is not None:
                 r = r.to_bytes()
                 if r[:3] == T.HDR and len(r) > 4 and r[3] in T.REPLIES and r[-1] == 0xF7: return r
-            if (left := end - time.time()) <= 0: raise T.LinkError("no reply")
+            if (left := end - time.monotonic()) <= 0: raise T.LinkError("no reply")
             look(left * 1000, True)
 T.MidiLink = Link
 def send(data, tick):
@@ -55,9 +58,9 @@ def send(data, tick):
     try:
         try: ask("send", data, WAIT)                         # (no answer in time: an error like any other on the way, what went out is not known, and nothing is sent again)
         except first.Problem as e: raise first.NotSent(str(e))      # the browser did not take the file
-        t, hold = time.time(), len(data) / first.SLOWEST + 5
-        while time.time() - t < hold:
-            tick(time.time() - t, hold); pause(.25)
+        t, hold = time.monotonic(), len(data) / first.SLOWEST + 5
+        while time.monotonic() - t < hold:
+            tick(time.monotonic() - t, hold); pause(.25)
             if ask("there", timeout=WAIT)[0]["gone"]: return True
     finally: bridge.close()
 class awake:
@@ -86,9 +89,9 @@ def changed():
                 if i >= len(before) or before[i] != sums[i]: at.append([i * PIECE, len(b)]); out += b
         known[f] = st, sums; bridge.store(f[len(DATA) + 1:], st[1], json.dumps(at), bytes(out)); last[f] = bridge.orders()
 def wait(n):
-    end = time.time() + 60
+    end = time.monotonic() + 60
     while bridge.kept() < n:
-        if time.time() > end: raise OSError("The browser takes very long to store the files. Please try again.")
+        if time.monotonic() > end: raise OSError("The browser takes very long to store the files. Please try again.")
         look(200, False)
 def mend():
     """After a failure every file with an order from the failed one on counts as not stored: it goes again, whole, or is removed again."""
@@ -137,8 +140,7 @@ class Ask(M.Page):
 def serve(b):
     n = int.from_bytes(b[:4], "little"); head, body = json.loads(b[4:4 + n]), b[4 + n:]
     if "answer" in head:
-        if head["answer"] in late: late.discard(head["answer"])
-        else: answers[head["answer"]] = head, body
+        if head["answer"] in due: answers[head["answer"]] = head, body
         return
     a = Ask(head["n"], head["path"])
     try:

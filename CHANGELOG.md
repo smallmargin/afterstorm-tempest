@@ -4,6 +4,16 @@
 
 Numbers: 0.9.1 repairs 0.9. So far Afterstorm has run on one Tempest, the author's. It becomes 1.0 once other owners have run it on theirs without new problems. New features after that count as 1.1, 1.2 and so on.
 
+## 0.9.1, beta, 2 January 2027
+Repairs. The firmware for the Tempest is the same as in 0.9.
+
+- An update of the sample manager that brings no new firmware no longer asks for the official update again, and it still knows which files were sent.
+- The folder with the firmware files is never changed or emptied any more. If a file in it is damaged, new ones go into a folder beside it; the window says so if it needs the official update again for that. The download of all firmware files holds exactly those and the instructions, nothing else that lies in the folder.
+- The note of which firmware files were sent, and the file of an unfinished safety copy, are looked at more strictly before they are used.
+- The web page carries the licence texts of the Python runtime it uses, with a link to them and to the source at the bottom right.
+- The web page's Python program lies in its folder `app` file by file, no longer packed, so that anyone can read what it runs.
+- The web page's waiting times no longer depend on the computer's clock being right.
+
 ## 0.9, beta, 1 January 2027
 The first public version, and a beta: it has run on one Tempest only, and its features are not final.
 

@@ -9,7 +9,9 @@
 :root{color-scheme:light dark}
 html,body{height:100%}
 body{margin:0;background:light-dark(#fff,#16171a);color:light-dark(#17181b,#eceef1);font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+iframe{position:fixed;inset:0 0 26px 0;width:100%;height:calc(100% - 26px);border:0}
+#legal{position:fixed;left:0;right:0;bottom:0;height:26px;box-sizing:border-box;padding:3px 14px 0;font-size:13px;text-align:right;border-top:1px solid light-dark(#e3e5e8,#2c2e33);background:light-dark(#fff,#16171a)}
+#legal a{color:light-dark(#5c6066,#a2a7ae)}
 #wait{max-width:560px;margin:0 auto;padding:18vh 22px 0}
 #wait[hidden]{display:none}
 h1{font-size:22px;margin:0 0 8px}
@@ -19,6 +21,7 @@ h1{font-size:22px;margin:0 0 8px}
 <body>
 <div id="frame"></div>
 <div id="wait" role="status"><h1>Tempest Sample Manager</h1><p id="text">Loading.</p></div>
+<footer id="legal"><a href="about.html" target="_blank" rel="noopener">Licences and source</a></footer>
 <script>
 "use strict"; (async () => {
   const text = document.getElementById("text"), old = "This browser is missing something that this page needs. Please use a current Chrome on a computer.";

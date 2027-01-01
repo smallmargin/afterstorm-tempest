@@ -28,7 +28,7 @@
 
 New life for the Dave Smith Instruments / Sequential **Tempest** drum machine. Your own sounds first of all: up to 168 of them next to the 464 factory samples, or in place of factory ones, over USB, without opening it, with their names on the display. Then filters, drum synth engines and more modulation.
 
-Version 0.9, a **beta**, by smallmargin. What is new: [CHANGELOG.md](CHANGELOG.md).
+Version 0.9.1, a **beta**, by smallmargin. What is new: [CHANGELOG.md](CHANGELOG.md).
 
 > [!IMPORTANT]
 > **This is a beta, and it will change.** Anything Afterstorm adds can still be changed, moved or taken out again from one version to the next: pages, names of knobs, what a setting does, the numbers of the drum engines. A sound or project that uses these additions may then need to be set again. Keep copies of your projects and of your own samples on the computer.

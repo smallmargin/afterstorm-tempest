@@ -57,7 +57,7 @@ class Store:
         return any(at < a + n and a < at + words for at, words in s.parts)
     def put(s, d, a, w):
         os.makedirs(d, exist_ok=True); f = os.path.join(d, "0_%07X.bin" % a)
-        with open(f + ".tmp", "wb") as h: h.write(array.array("H", w).tobytes())
+        with first.fresh(f + ".tmp") as h: h.write(array.array("H", w).tobytes())
         os.replace(f + ".tmp", f); s.parts is None or s.parts.__setitem__((a, len(w)), f)
 class Item:
     """One change that waits to be sent. kind: file, copy (of a sound on the Tempest), ref (from a backup), rename, remove, waves (repair of the factory waveforms), engines (names for the drum engines),
@@ -443,7 +443,7 @@ class Manager(first.Jobs):
         s.need_link(); s.refresh()
         if not s.entries: raise Problem("There are no sounds of your own to back up.")
         d = os.path.join(s.data, "backups"); os.makedirs(d, exist_ok=True); name = "Tempest sounds %s%s.zip" % ("DEMO " if s.demo else "", time.strftime("%Y-%m-%d %H%M%S")); sounds = []
-        with zipfile.ZipFile(os.path.join(d, name + ".part"), "w", zipfile.ZIP_DEFLATED) as z:
+        with first.fresh(os.path.join(d, name + ".part")) as h, zipfile.ZipFile(h, "w", zipfile.ZIP_DEFLATED) as z:
             for i, r in sorted(s.entries.items()):
                 pcm = s.audio(i, True); st, lo, en = S.place(r); called = s.names.get(i, ""); f = "%d%s.wav" % (i + 1, " " + re.sub(r"[^\w .+#&'-]", "_", called) if called else ""); b = wav(pcm); z.writestr(f, b)
                 sounds.append(dict(number=i + 1, name=called, file=f, sha256=hashlib.sha256(b).hexdigest(), loop=lo - st, record=list(r), factory=st if st < F.LO else None))
@@ -612,8 +612,7 @@ def main():
         sys.exit("A sample manager that was started earlier is still running, and its window cannot be opened from here. Stop that one first (Quit in its window, or ctrl-C in its Terminal window), then start again.")
     os.makedirs(a.data, exist_ok=True); m = first.Setup(a.data) if new else Manager(a.data, a.demo); srv, url = usual(m, a.demo) if a.port is None else serve(m, a.port)
     if a.port is None:
-        fd = os.open(mark, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)                                   # the address holds the key: for this user only
-        with os.fdopen(fd, "w") as f: json.dump(dict(pid=os.getpid(), url=url), f)
+        with first.fresh(mark, 0o600) as f: f.write(json.dumps(dict(pid=os.getpid(), url=url)).encode())      # the address holds the key: for this user only
     None if new else m.start("Connecting", m.connect); print("Tempest Sample Manager%s: %s\nStop with Quit in the window, or ctrl-C here." % (" (demo)" if a.demo else "", told(url)), flush=True)
     if not a.no_browser: webbrowser.open(url)
     def term(*_): raise KeyboardInterrupt

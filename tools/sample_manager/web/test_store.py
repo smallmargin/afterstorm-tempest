@@ -3,7 +3,7 @@
 
   python3 test_store.py
 """
-import json, os, shutil, sys, tempfile, types
+import hashlib, json, os, shutil, sys, tempfile, types
 HERE = os.path.dirname(os.path.abspath(__file__)); SM = os.path.dirname(HERE); sys.path[:0] = [HERE, SM, os.path.dirname(SM), os.path.join(os.path.dirname(SM), "patcher")]
 OK = True
 def say(what, ok, more=""):
@@ -40,6 +40,31 @@ class Store:
         b = types.ModuleType("bridge"); b.store, b.move = s.store, s.move; b.orders = lambda: s.n; b.kept = lambda: s.done; b.failed = lambda: s.first; b.wait, b.call = s.wait, s.call; b.close = lambda: None; b.space = lambda: s.room
         def again(): s.first = 0
         b.again = again; return b
+def migration(s, web, first):
+    """The firmware files have to be made anew while the store is full, or the tab is closed on the way: what the store had stays there. With two made-up update files."""
+    P = first.P; sha = lambda b: hashlib.sha256(b).hexdigest(); files = []; org = {}
+    for name, part, version in (("chip.syx", 0x74, "chip"), ("main.syx", 0x75, "main")):
+        raw = bytes(k * 7 + part & 255 for k in range(3000)); new = bytearray(raw); new[50] ^= 1; org[name] = P.pack(part, raw); files.append(dict(original=name, result="new-" + name, version=version, part=part, original_sha256=sha(org[name]), result_sha256=sha(P.pack(part, bytes(new))), changes=[dict(at=50, bytes="%02x" % new[50])]))
+    c = dict(title="test", version="0", read_me="read me", files=files); old = {}
+    def tab():
+        """A tab opened anew: the files are those of the store."""
+        web.DATA = tempfile.mkdtemp(); web.known.clear(); web.last.clear(); s.queue.clear(); s.skip = s.bad = s.first = 0; s.done = s.n
+        for n, b in s.files.items(): f = os.path.join(web.DATA, n); os.makedirs(os.path.dirname(f), exist_ok=True); open(f, "wb").write(b)
+        web.changed(); s.queue.clear(); s.slow = False; s.done = s.n; s.log.clear()
+    def start(): os.makedirs(os.path.join(web.DATA, "safety"), exist_ok=True); m = first.Setup(web.DATA, changes=c); return m
+    def saved():
+        try: web.stored(); return True
+        except OSError: return False
+    s.files.clear(); tab(); m = start(); [m.official(n, b) for n, b in org.items()]; m.sent["1"] = "x"; m.keep(); say("firmware files made in the page: in the store", m.made() and saved() and sum(n.endswith(("chip.syx", "main.syx")) for n in s.files) == 6, sorted(s.files))
+    bad = next(n for n in s.files if n.endswith("2_new-main.syx")); s.files[bad] = b"damaged"; s.files[os.path.join(os.path.dirname(bad), "mine.txt")] = b"mine"; old.update(s.files)
+    kept = lambda: all(s.files.get(n) == b for n, b in old.items() if not n.endswith("steps.json")) and not any(w == "delete" for w, _ in s.log); again = lambda: (tab(), start())[1]
+    tab(); s.bad = 10 ** 6; m = start(); full = saved(); say("one of them is damaged, and the store is full while they are made anew: the page has them, the store says that it can't, and everything the store had is still there", m.made() and not full and kept(), (m.made(), full, sorted(s.files)))
+    m = again(); say("  the next start makes and stores them, beside the old ones; the step stays remembered", m.made() and saved() and kept() and m.state()["sent"] == [1] and sorted(s.files) != sorted(old), sorted(s.files)); more = [n for n in s.files if n not in old]
+    for k in range(len(more) + 1):
+        s.files.clear(); s.files.update(old); tab(); s.slow = True; m = start(); web.changed(); s.turn(k); part = dict(s.files); ok = kept(); m = again(); fine = m.made() and saved() and kept() and m.state()["sent"] == [1]
+        if not (ok and fine): break
+    say("  the tab closed after each step of storing them (%d places): the old ones are there every time, and the next start has all files" % (len(more) + 1), ok and fine, (k, sorted(part), sorted(s.files)))
+    shutil.rmtree(web.DATA)
 def main():
     s = Store(); sys.modules["bridge"] = s.bridge(); import web, first
     web.DATA = tempfile.mkdtemp(); at = lambda n: os.path.join(web.DATA, n); there = lambda: {os.path.relpath(os.path.join(d, n), web.DATA): open(os.path.join(d, n), "rb").read() for d, _, ns in os.walk(web.DATA) for n in ns}
@@ -73,12 +98,13 @@ def main():
         say("  the next save brings the store up to date", tried() and memo() == ["1", "2"], memo())
         s.page["awake"] = lambda k: dict(error="The browser cannot keep this computer awake, so nothing was started.") if k["on"] else {}; seen.clear(); r = press(1)
         say("the browser cannot keep the computer awake: nothing goes out, said as it is, and everything counts as before, in the store too", not seen and r.get("notsent") and "awake" in r["refused"] and mine() == memo() == ["1", "2"], (seen, r, mine(), memo()))
-        s.page = dict(awake=lambda k: {}, open=lambda k: dict(found=True)); s.clock = [0.0]; real = web.time; web.time = types.SimpleNamespace(time=lambda: s.clock[0]); a.send = web.send
+        s.page = dict(awake=lambda k: {}, open=lambda k: dict(found=True)); s.clock = [0.0]; real = web.time; web.time = types.SimpleNamespace(monotonic=lambda: s.clock[0]); a.send = web.send
         try:
-            s.asked.clear(); r = press(1); gone = sorted(web.late); h = json.dumps(dict(answer=gone[0] if gone else 0)).encode(); web.serve(len(h).to_bytes(4, "little") + h)
-            say("the page says nothing once it was handed a file: after a while told as a send whose end is not known; no file of that part counts, nothing is handed over twice, a late answer is dropped", r.get("unsure") and "did not answer" in r["unsure"] and r.get("lost") and mine() == memo() == ["2"] and s.asked.count("send") == 1 and len(gone) == 1 and not web.late and not web.answers and 30 <= s.clock[0] < 120, (r, mine(), memo(), s.asked, gone, s.clock))
+            s.asked.clear(); r = press(1); gone = range(1, web.count[0] + 2); [web.serve(len(h).to_bytes(4, "little") + h) for h in (json.dumps(dict(answer=k)).encode() for k in gone)]
+            say("the page says nothing once it was handed a file: after a while told as a send whose end is not known; no file of that part counts, nothing is handed over twice, late answers, and answers to nothing, are dropped", r.get("unsure") and "did not answer" in r["unsure"] and r.get("lost") and mine() == memo() == ["2"] and s.asked.count("send") == 1 and not web.due and not web.answers and 30 <= s.clock[0] < 120, (r, mine(), memo(), s.asked, web.due, web.answers, s.clock))
             s.page["send"] = lambda k: {}; s.asked.clear(); t = s.clock[0]; r = press(1); say("  the same when it stops answering while the file is on its way", r.get("unsure") and "did not answer" in r["unsure"] and mine() == memo() == ["2"] and s.asked.count("send") == 1 and 30 <= s.clock[0] - t < 120, (r, mine(), memo(), s.asked))
         finally: web.time = real; s.clock = None
     finally: shutil.rmtree(web.DATA)
+    migration(s, web, first)
     print("ALL PASS" if OK else "FAILED"); return not OK
 if __name__ == "__main__": sys.exit(main())

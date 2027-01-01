@@ -9,7 +9,7 @@
 All of it lies in DATA/safety. Later starts find it there and open the normal window; "Firmware..." there opens this one again, for a
 newer version of the patch or for the way back to the official files. Nothing is sent before the owner presses a button.
 """
-import array, contextlib, hashlib, io, json, os, queue, re, secrets, shutil, subprocess, sys, tempfile, threading, time, traceback, zipfile
+import array, contextlib, hashlib, io, itertools, json, os, queue, re, secrets, shutil, stat, subprocess, sys, tempfile, threading, time, traceback, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__)); TOOLS = os.path.dirname(HERE); sys.path[:0] = [TOOLS, os.path.join(TOOLS, "patcher")]
 import patcher as P, tempest_sam_dump as T, tempest_sam_flash as F
 PAGE, TOP = 0x10000, 0x2000000                             # words: one page; where the whole sample memory can be read from its first word on
@@ -78,21 +78,84 @@ class Setup(Jobs):
     def __init__(s, data, make=midi_link, send=midi_send, size=F.SIZE, factory=FACTORY, changes=None, files=None, back=None):
         super().__init__(); s.data, s.make, s.send, s.size, s.factory = data, make, send, size, factory; s.dir = os.path.join(data, "safety"); os.makedirs(s.dir, exist_ok=True); s.full, s.names = files or kept(data); s.back = back                       # files: the owner's copy and names, where they lie; back: the normal window this one was opened from
         s.changes = changes or json.load(open(os.path.join(TOOLS, "patcher", "changes.json"))); s.unit, s.quit = None, False; s.part = os.path.join(s.dir, "sample_memory.part"); s.memo = os.path.join(s.dir, "steps.json")
-        s.out = os.path.join(s.dir, "firmware %s" % sha(json.dumps(s.changes, sort_keys=True).encode())[:8])      # another version of the patch gets another folder
-        try: s.sent = json.load(open(s.memo))
-        except (OSError, ValueError): s.sent = {}
-        if s.sent.get("patch") != s.out: s.sent = dict(patch=s.out)
+        s.sent = s.record()
+        s.id = "firmware %s" % sha("".join(f["original_sha256"] + f["result_sha256"] for f in s.changes["files"]).encode())[:8]; s.held, s.trouble = None, None; s.out = s.folder(); was = os.path.basename(s.sent["patch"])
+        if was != os.path.basename(s.out) and not s.ours(was): s.sent = dict(patch=s.out)      # the record is about another firmware, or cannot be tied to this one: nothing counts as sent
+        s.sent["patch"] = s.out; s.renew()
+    def record(s):
+        """What is remembered as sent (see firmware). Anything that this program would not have written itself counts as no record: then nothing counts as sent."""
+        try: r = json.load(open(s.memo, encoding="utf-8"))
+        except (OSError, ValueError, RecursionError): r = None
+        good = isinstance(r, dict) and set(r) <= {"patch", *"1234"} and all(isinstance(v, str) and v for v in r.values()) and "patch" in r and not (set(r) & set("12") and set(r) & set("34"))      # (never both directions at once)
+        return r if good else dict(patch="")
+    def ours(s, name):
+        """Is this the name of a folder that build makes for this very firmware?"""
+        return re.fullmatch(re.escape(s.id) + r"( \(([2-9]|[1-9][0-9]+)\))?", name) is not None
+    # The folders "firmware ..." are only ever read. One that holds the right files is used as it is, with whatever else lies in it; otherwise a new one
+    # is made beside it. Nothing that lies there already is written to, renamed or deleted, whoever put it there.
+    def four(s, d):
+        """-> the paths of files 1 to 4 (see path) in folder d, found by number and fingerprint whatever the rest of their names is; None for one that is missing."""
+        back = os.path.join(d, "going-back"); new, old = ([f[k] for f in s.changes["files"]] for k in ("result_sha256", "original_sha256"))
+        def one(where, n, want):
+            try:
+                if os.path.islink(d) or os.path.islink(where): return None      # (a link may lead anywhere)
+                for e in sorted(os.scandir(where), key=lambda e: e.name):
+                    if e.name.startswith("%d_" % n) and e.is_file(follow_symlinks=False) and e.stat().st_size < 4_000_000 and sha(open(e.path, "rb").read()) == want: return e.path
+            except OSError: pass
+        return [one(d, 1, new[0]), one(d, 2, new[1]), one(back, 1, old[1]), one(back, 2, old[0])]
+    def folders(s):
+        try: names = [n for n in os.listdir(s.dir) if n.startswith("firmware ")]
+        except OSError: names = []
+        was = os.path.basename(s.sent["patch"]); return [os.path.join(s.dir, n) for n in sorted(names, key=lambda n: (n != was, n != s.id, n))]
+    def folder(s):
+        """Where the files of this firmware lie, or would lie. Another text or file name in the list of changes does not matter (version 0.9 named the
+        folder after the whole list): any folder that holds these very files is used on, first the one of the record."""
+        for d in s.folders():
+            if all(h := s.four(d)): s.held = h; return d
+        return os.path.join(s.dir, s.id)
+    def originals(s):
+        """-> paths of the official files that are here and unchanged: beside the folders, or in one of them for going back. None for one that is not."""
+        def good(x):
+            f = os.path.join(s.dir, x["original"])
+            try: return f if os.path.isfile(f) and not os.path.islink(f) and os.path.getsize(f) < 4_000_000 and sha(open(f, "rb").read()) == x["original_sha256"] else None
+            except OSError: return None
+        here = [good(x) for x in s.changes["files"]]
+        if not all(here):
+            for got in map(s.four, s.folders()): here = [here[0] or got[3], here[1] or got[2]]
+        return here
+    def renew(s):
+        """On opening: files of this firmware that were made once and are not whole any more are made anew, if the official ones are still here."""
+        if s.made() or not (s.held or s.ours(os.path.basename(s.sent["patch"])) and ("1" in s.sent or "2" in s.sent or os.path.lexists(os.path.join(s.dir, s.id)))): return
+        try: s.prepare()
+        except Problem as e: s.trouble = str(e)
+    def prepare(s):
+        """The names of the factory sounds and the files of this firmware, from the official files that are here. -> False if one of those is missing."""
+        both = s.originals()
+        if not all(both): return False
+        try:
+            if not os.path.isfile(s.names): write(s.names, P.unpack(open(both[1], "rb").read())[1])
+            if not s.made(): s.build(both)
+        except (OSError, P.PatchError) as e: raise Problem("The new files could not be made (%s). Everything that was there is as it was." % e)
+        s.trouble = None; return True
+    def build(s, both):
+        """Made and checked under a name of its own, and only then given a name that nothing here has yet."""
+        t = tempfile.mkdtemp(prefix="making ", dir=s.dir); new = os.path.join(t, "files")
+        try:
+            P.make(both, new, s.changes)
+            if not all(s.four(new)): raise P.PatchError("they were not written correctly")
+            out = next(d for d in (os.path.join(s.dir, s.id + (" (%d)" % k if k > 1 else "")) for k in itertools.count(1)) if not os.path.lexists(d)); os.rename(new, out)
+        finally: shutil.rmtree(t, ignore_errors=True)           # (only what this call has just made)
+        s.out, s.held = out, s.four(out); s.sent["patch"] = out
     def path(s, n):
         """1 and 2: our files; 3 and 4: the official ones for going back, the main system first."""
-        return os.path.join(s.out, "%d_%s" % (n, s.changes["files"][n - 1]["result"])) if n < 3 else os.path.join(s.out, "going-back", "%d_%s" % (n - 2, s.changes["files"][4 - n]["original"]))
+        return s.held[n - 1]
     def made(s):
-        """Are the names and both patched files there, unchanged?"""
-        try: return os.path.isfile(s.names) and all(sha(open(s.path(n), "rb").read()) == f["result_sha256"] and sha(open(s.path(5 - n), "rb").read()) == f["original_sha256"] for n, f in enumerate(s.changes["files"], 1))
-        except OSError: return False
+        """Are the names and all four files there, unchanged?"""
+        h = s.four(s.out); s.held = h if all(h) else s.held; return all(h) and os.path.isfile(s.names)
     def state(s):
         with s.lock:
-            have = [f["version"] for f in s.changes["files"] if os.path.isfile(os.path.join(s.dir, f["original"]))]; done = os.path.getsize(s.part) // (2 * PAGE) if os.path.isfile(s.part) else 0
-            return dict(setup=True, version=s.version, job=s.job, title=s.changes["title"], have=have, made=s.made(), sent=[n for n in (1, 2, 3, 4) if str(n) in s.sent], unit=s.unit, copied=done, pages=s.size // PAGE, copy=os.path.isfile(s.full), ready=complete((s.full, s.names)), folder=s.out, again=s.back is not None, web=s.web)
+            made = s.made(); have = [f["version"] for f in s.changes["files"] if made or os.path.isfile(os.path.join(s.dir, f["original"]))]; done = os.path.getsize(s.part) // (2 * PAGE) if os.path.isfile(s.part) else 0
+            return dict(setup=True, version=s.version, job=s.job, title=s.changes["title"], have=have, made=made, trouble=s.trouble, sent=[n for n in (1, 2, 3, 4) if str(n) in s.sent], unit=s.unit, copied=done, pages=s.size // PAGE, copy=os.path.isfile(s.full), ready=complete((s.full, s.names)), folder=s.out, again=s.back is not None, web=s.web)
     def touch(s):
         with s.lock: s.version += 1
     # --- 1 -----------------------------------------------------------------------------------------------------------
@@ -108,24 +171,20 @@ class Setup(Jobs):
             for b in got:
                 if sha(b) == x["original_sha256"]: write(os.path.join(s.dir, x["original"]), b); new += 1; break
         if not new: raise Problem("%s is not the official update with %s." % (name, " and ".join(x["version"] for x in s.changes["files"])))
-        both = [os.path.join(s.dir, x["original"]) for x in s.changes["files"]]
-        if complete(both):
-            if not os.path.isfile(s.names): write(s.names, P.unpack(open(both[1], "rb").read())[1])
-            if not s.made(): shutil.rmtree(s.out, ignore_errors=True); P.make(both, s.out, s.changes)        # (only ever our own folder, made from the two files above)
-        s.touch(); return {}
+        s.prepare(); s.touch(); return {}
     COPY = "sample_memory.bin", "SHA256SUMS.txt"
     def safety(s):
         """The safety copy, the names and the official files in one zip."""
         if not os.path.isfile(s.full): raise Problem("There is no safety copy yet.")
         out, d = io.BytesIO(), os.path.dirname(s.full)
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
-            for n in (*s.COPY, *(x["original"] for x in s.changes["files"])): f = os.path.join(s.dir if n.endswith(".syx") else d, n); os.path.isfile(f) and z.write(f, n)
+            for n, f in (*((n, os.path.join(d, n)) for n in s.COPY), *((x["original"], f) for x, f in zip(s.changes["files"], s.originals()))): f and os.path.isfile(f) and z.write(f, n)
         return out.getvalue()
     def files(s):
-        """Both patched files and the way back in one zip, for sending with another program."""
+        """Both patched files, the way back and the instructions in one zip, for sending with another program. Nothing else that lies in the folder."""
         if not s.made(): raise Problem("The files are not ready yet.")
-        out = io.BytesIO()
-        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z: [z.write(os.path.join(d, n), os.path.relpath(os.path.join(d, n), s.out)) for d, _, names in os.walk(s.out) for n in sorted(names)]
+        out = io.BytesIO(); one, two = s.changes["files"]; names = "1_" + one["result"], "2_" + two["result"], "going-back/1_" + two["original"], "going-back/2_" + one["original"]
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z: [z.write(f, n) for f, n in zip(s.held, names)]; z.writestr("READ-ME-FIRST.txt", s.changes["read_me"])
         return out.getvalue()
     def saved(s, body):
         """Takes back what safety() gave. False: this zip is something else."""
@@ -192,6 +251,17 @@ class Setup(Jobs):
         b = bytearray(); T.dump(link, TOP + p * PAGE, PAGE, b.extend)
         if len(b) != 2 * PAGE: raise F.LinkError("a page came with %d bytes" % len(b))
         return bytes(b)
+    def partial(s):
+        """The file for the unfinished copy, opened to go on with it. One that is a link, or has a second name somewhere, is refused before anything in it changes."""
+        bad = Problem("The file %s is a link or no ordinary file, so nothing was copied and nothing in it was changed. Move it away, then press the button again." % s.part)
+        if os.path.lexists(s.part) and not stat.S_ISREG(os.lstat(s.part).st_mode): raise bad
+        try: fd = os.open(s.part, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0), 0o666)
+        except OSError:
+            if os.path.islink(s.part): raise bad
+            raise
+        now = os.fstat(fd)
+        if not stat.S_ISREG(now.st_mode) or now.st_nlink > 1 or not os.path.samestat(now, os.lstat(s.part)): os.close(fd); raise bad      # (looked at once more, now that it is open)
+        return os.fdopen(fd, "r+b")
     def copy(s):
         """The whole sample memory, page by page. What is there already is kept; the last page is read again."""
         n = s.size // PAGE; s.quit = False
@@ -201,8 +271,8 @@ class Setup(Jobs):
             with awake():
                 try: F.sync(link)
                 except F.LinkError: raise Problem("The Tempest does not answer. Are both files installed, and was it restarted?")
-                with open(s.part, "ab") as f: done = max(0, f.tell() // (2 * PAGE) - 1); f.truncate(2 * PAGE * done)
-                with open(s.part, "r+b") as f:
+                with s.partial() as f:
+                    done = max(0, f.seek(0, 2) // (2 * PAGE) - 1); f.truncate(2 * PAGE * done)
                     for p in range(done, n):
                         s.stopped(); s.say("Copying the sample memory", p, n); f.seek(2 * PAGE * p); f.write(s.read(link, p)); f.flush()
                         if p % 16 == 15: os.fsync(f.fileno())
@@ -243,6 +313,10 @@ class Setup(Jobs):
         if path == "/api/look": return s.start("Checking the Tempest", s.look)
         if path == "/api/copy": return s.start("Safety copy", s.copy)
         if path == "/api/stop": s.quit = True; return {}
+def fresh(path, mode=0o666):
+    """A new file to write to. What lies there from an interrupted write is taken away first: of a link only the link itself, never what it leads to."""
+    with contextlib.suppress(FileNotFoundError): os.unlink(path)
+    return os.fdopen(os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), mode), "w+b")
 def write(path, b):
-    with open(path + ".tmp", "wb") as f: f.write(b); f.flush(); os.fsync(f.fileno())
+    with fresh(path + ".tmp") as f: f.write(b); f.flush(); os.fsync(f.fileno())
     os.replace(path + ".tmp", path)

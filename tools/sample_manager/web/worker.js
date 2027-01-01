@@ -22,7 +22,9 @@ onmessage = async ({ data: { shared, sizes, store, base, space } }) => {
   };
   try {
     const py = await loadPyodide({ indexURL: new URL("./pyodide/", base).href, stdout: t => console.log(t), stderr: t => console.warn(t) });
-    py.unpackArchive(await (await fetch(new URL("./app.zip", base))).arrayBuffer(), "zip", { extractDir: "/app" }); py.registerJsModule("bridge", bridge); py.FS.mkdirTree("/data");
+    const get = async n => { const r = await fetch(new URL("./app/" + n, base)); if (!r.ok) throw Error(n + " is missing on the web host"); return r; };
+    await Promise.all((await (await get("files.json")).json()).map(async n => { const b = new Uint8Array(await (await get(n)).arrayBuffer()); py.FS.mkdirTree("/app/" + n.slice(0, n.lastIndexOf("/"))); py.FS.writeFile("/app/" + n, b); }));
+    py.registerJsModule("bridge", bridge); py.FS.mkdirTree("/data");
     const load = async (dir, path) => { for await (const [name, e] of dir.entries()) if (name.endsWith(".part~")) continue; else if (e.kind === "directory") { py.FS.mkdirTree(path + "/" + name); await load(e, path + "/" + name); } else { const f = await e.getFile(); py.FS.writeFile(path + "/" + name, new Uint8Array(await f.arrayBuffer())); py.FS.utime(path + "/" + name, f.lastModified, f.lastModified); } };
     await load(await (await navigator.storage.getDirectory()).getDirectoryHandle("tempest", { create: true }), "/data");
     py.runPython("import sys; sys.path.insert(0, '/app/tools/sample_manager/web'); import web; web.main()");

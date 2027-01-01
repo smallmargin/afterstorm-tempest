@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Tempest Sample Manager: licences and source</title>
+<style>
+:root{color-scheme:light dark}
+body{margin:0 auto;max-width:680px;padding:28px 22px 60px;background:light-dark(#fff,#16171a);color:light-dark(#17181b,#eceef1);font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:17px;margin:26px 0 4px}
+p,ul{margin:6px 0}
+a{color:light-dark(#0b57d0,#8ab4f8)}
+.dim{color:light-dark(#5c6066,#a2a7ae)}
+</style>
+</head>
+<body>
+<h1>Tempest Sample Manager: licences and source</h1>
+<p class="dim">The web version of the sample manager of Afterstorm for Tempest, by smallmargin.</p>
+
+<h2>This program</h2>
+<p>The sample manager and the page around it are free software under the <a href="LICENSE.txt">GNU General Public License, version 3</a>. You may use, change and pass it on; whoever passes on a changed version gives its source too, under the same licence. It comes without any warranty. The program for the Tempest's sample chip, which this page can send, comes with one <a href="additional-permission.txt">additional permission</a>.</p>
+<p>The source of this version, with the programs that make the firmware changes: <a href="https://github.com/smallmargin/afterstorm-tempest/tree/v@VERSION@" rel="noopener">github.com/smallmargin/afterstorm-tempest, tag v@VERSION@</a>. The sample manager is also here in readable form: the Python program file by file in the folder <code>app</code> (<a href="app/files.json">list of its files</a>), and the page's own files <code>index.html</code>, <code>shell.js</code>, <code>worker.js</code>, <code>store.js</code> and <code>sw.js</code>. Only the Python runtime below is compiled.</p>
+<p>Whose work is used: <a href="credits.txt">credits.txt</a>.</p>
+
+<h2>The Python runtime</h2>
+<p>The program runs on Pyodide 314.0.8, a build of Python for web browsers, under the Mozilla Public License 2.0. It is passed on unchanged in the folder <code>pyodide</code>; its source: <a href="https://github.com/pyodide/pyodide/tree/314.0.8" rel="noopener">github.com/pyodide/pyodide, tag 314.0.8</a>.</p>
+<p>What Pyodide is made of, where the source of each part is, and the licence texts we know of, in full: <a href="runtime-licences.txt">runtime-licences.txt</a>.</p>
+
+<h2>The Tempest</h2>
+<p>Tempest is an instrument of Dave Smith Instruments / Sequential. This project is unofficial. The page holds none of their files: the firmware is made in your browser from your own copy of the official update.</p>
+</body>
+</html>
