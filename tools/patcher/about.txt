@@ -1,0 +1,9 @@
+own samples beside and in place of the factory sounds (with the tools of this project) and their names on the display;
+a Sample page for osc 3 and 4 with the waveform and a playhead (Trim Start, Trim End, Loop Start, Length), and Start Random;
+a page with Crush and Rate, and a page with a filter for each of osc 3 and 4;
+more modulation destinations; modulation shown under the knobs and set by holding Mod Paths and turning a knob;
+macro pads (hold Mod Paths, press Pads); aftertouch for single keys from a MIDI keyboard;
+five drum synth engines as sounds 633 to 637; fast transfers.
+What changes even if you use none of it: the Pitch knob of osc 3 and 4 moves a sounding note; a modulated knob shows its
+source and amount in place of its name; the Mod Paths page opens when the key is let go. Your sounds and
+projects load, play and save as before.

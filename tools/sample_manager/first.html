@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tempest Sample Manager: first start</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16171a);--side:light-dark(#f1f1f3,#1e2024);--line:light-dark(#d9dade,#34373d);--ink:light-dark(#17181b,#eceef1);--dim:light-dark(#5c6068,#a3a8b1);--red:light-dark(#c8321a,#ff6a4d);--redbg:light-dark(#c8321a,#d43f24);--pick:light-dark(#fde9e4,#3a231e);--ok:light-dark(#1f7a3d,#5cc27f)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:7px;padding:7px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--dim)}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--redbg);border-color:var(--redbg);color:#fff;font-weight:600}
+:focus-visible{outline:2px solid var(--red);outline-offset:1px}
+header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--line)}
+h1{font-size:19px;margin:0;flex:1}
+h2{font-size:17px;margin:0}
+main{max-width:760px;margin:0 auto;padding:18px 22px 90px;display:grid;gap:16px}
+p,ol{margin:0}
+ol{padding-left:22px;display:grid;gap:10px}
+section{border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:12px}
+section.off{opacity:.5}
+section.done{background:var(--side)}
+details{display:grid;gap:10px}
+details>*{margin-top:10px}
+summary{cursor:pointer;width:max-content;margin:0;border-radius:5px}
+#s1.done #drop,#s1.done>p:not(#have){display:none}
+section>div:first-child{display:flex;align-items:baseline;gap:10px}
+.state{margin-left:auto;color:var(--dim);font-size:14px}
+.done .state{color:var(--ok);font-weight:600}
+.dim{color:var(--dim)}
+.small{font-size:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.warn{background:var(--pick);border-radius:8px;padding:10px 12px}
+#drop{border:2px dashed var(--line);border-radius:10px;padding:20px;text-align:center;display:grid;gap:9px;justify-items:center}
+body.drag #drop{border-color:var(--red);background:var(--pick)}
+#note{position:sticky;top:0;padding:10px 22px;background:var(--pick);display:flex;gap:12px;align-items:center;z-index:1}
+#note span{flex:1;overflow-wrap:anywhere}
+footer{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding:11px 22px;display:grid;gap:5px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar b{display:block;height:100%;background:var(--redbg);width:0}
+code{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header><h1><span id="title">Tempest Sample Manager: first start</span> <span id="about" class="small dim"></span></h1><button id="quit">Quit</button></header>
+<div id="note" role="alert" hidden><span></span><button>Close</button></div>
+<main>
+  <p id="intro">Three steps, once. After that this window shows your sounds. You can stop after any step and go on another day.</p>
+  <p class="warn">This is an unofficial change to your Tempest's firmware, made without Sequential or Dave Smith Instruments, at your own risk. It is a beta: its features can still change or be taken out again.</p>
+  <section id="s1"><div><h2>1. The official update</h2><span class="state"></span></div>
+    <p>The official Tempest update from Sequential: Main OS 1.5.0.2 and SAM 1.1. The changed firmware is made from it on this computer, and the names of the factory sounds are read from it.</p>
+    <div id="drop"><span>Drop the zip here, or the two .syx files.</span><button id="pick">Choose files</button><input type="file" id="files" multiple hidden accept=".zip,.syx"></div>
+    <p class="small dim" id="have"></p>
+  </section>
+  <section id="s2"><div><h2>2. The firmware on the Tempest</h2><span class="state"></span></div>
+    <p>Connect the Tempest to this computer by USB, without a hub. Close other MIDI programs.</p>
+    <label class="row"><input type="checkbox" id="saved"> My projects and sounds are saved to a file on the computer.</label>
+    <ol>
+      <li><div class="row"><button id="f1">Send the sample chip's file</button><span class="small dim">about 10 seconds</span><b class="small" id="d1"></b></div><p class="small">Wait until the Tempest's screen says that it is finished. Then switch it off and on.</p></li>
+      <li><div class="row"><button id="f2">Send the main system's file</button><span class="small dim">about a minute</span><b class="small" id="d2"></b></div><p class="small">Wait until the FX 1 LEDs have reached the top and stopped moving. Then switch it off and on again.</p></li>
+      <li><div class="row"><button id="look">Check the Tempest</button><span class="small" id="unit"></span></div></li>
+    </ol>
+    <p class="warn small" id="writing"><b>After the file has arrived the Tempest writes it into its own memory. Never switch it off then.</b> For the main system its screen says “Writing!!! Do not power down until FX 1 LEDs reach the top and stop moving, then restart the Tempest”, and keeps this text when the writing is over: the LEDs standing still at the top are the sign. If the power fails during these seconds, the Tempest does not start any more and has to be repaired with a programmer. The same is true for every official update.</p>
+    <p class="small dim">Before that nothing is written. If the cable comes off or the sending seems to stop, look at the Tempest's screen first: if it says that it is writing, wait for the sign named above. Only if it still counts and the number no longer moves, switch the Tempest off and on and send the file again. If the power fails while the sample chip is written, no samples play: switch on, touch nothing, and send its file again.</p>
+    <details id="back"><summary>Go back to the official firmware</summary>
+      <p class="small">The factory sounds play as before. Your own samples stay in the Tempest's memory, but do not play until you install this patch again. Your projects and sounds stay too.</p>
+      <p class="warn small"><b>First choose a factory sample, 1 to 464, in every sound that uses one of your own.</b> With the official firmware such a sound plays a factory sample, but opening its osc 3 or 4 page can hang the Tempest until it is switched off and on.</p>
+      <ol>
+        <li><div class="row"><button id="f3">Send the official main system</button><span class="small dim">about a minute</span><b class="small" id="d3"></b></div><p class="small">Wait until the FX 1 LEDs have reached the top and stopped moving. Then switch the Tempest off and on.</p></li>
+        <li><div class="row"><button id="f4">Send the official sample chip's file</button><span class="small dim">about 10 seconds</span><b class="small" id="d4"></b></div><p class="small">Wait until the Tempest's screen says that it is finished. Then switch it off and on again.</p></li>
+      </ol>
+      <p class="small dim">All files, also for sending with another program: <code id="folder"></code><button id="savefiles" hidden>Save them</button></p>
+    </details>
+  </section>
+  <section id="s3"><div><h2>3. The safety copy</h2><span class="state"></span></div>
+    <p>The whole sample memory is copied to this computer, 64 MB, in about 10 minutes. It is your way back to the factory sounds: without this copy the sample manager never changes a sound on the Tempest.</p>
+    <div class="row"><button id="copy" class="main">Make the copy</button><button id="stop" hidden>Stop</button><span class="small dim" id="copied"></span></div>
+    <p class="small dim">Leave the Tempest alone meanwhile. If the connection breaks, the copy goes on where it stopped.</p>
+  </section>
+  <section id="s4" hidden><div><h2>Keep the safety copy as a file</h2></div>
+    <p>It is in this browser only so far, and a browser may delete its data, for example when you clear it. Save the copy as a file and keep it. To take it back later, choose it in step 1 in place of the official update.</p>
+    <div class="row"><button id="savecopy">Save the safety copy</button><span class="small dim" id="savedcopy"></span></div>
+  </section>
+  <div class="row"><button id="open" class="main" disabled>Open my sounds</button><span class="dim small" id="last"></span></div>
+</main>
+<footer id="job" hidden><div class="row"><b id="jobtitle"></b><span id="jobtext" class="dim"></span><span class="dim" id="jobleft" style="margin-left:auto"></span></div><div class="bar"><b id="jobbar"></b></div></footer>
+<script>
+"use strict";
+// What the window says about the official files, after "Check the Tempest", and after a file was sent (outside the block below, so that a test can ask them). Files 1 and 4 are the sample chip's, 2 and 3 the main system's: each kind has its own sign that the writing is over.
+const LEDS = "wait until the FX 1 LEDs have reached the top and stopped moving", DONE = "wait until the Tempest's screen says that it is finished";
+const unitNote = (u, there, sent = [], ticked = true) => {      // names only a file whose button can be pressed: file 2 needs file 1 sent or the sample chip found right, and every file needs the tick
+  if (!u) return ""; if (there) return "Both files are on the Tempest, and the sample chip's program is right word for word.";
+  const tick = ticked ? "" : " Before you send, tick above that your projects are saved.", two = "end file 2, " + LEDS + ", switch the Tempest off and on, and check again.";
+  const look = "Look at the Tempest's screen first. If it says that it is writing or finished, do not switch it off before its sign: for a main system's file " + LEDS + ", for a sample chip's file " + DONE + ". Then switch it off and on and check again. If it still counts and the number no longer moves, nothing has been written: switch it off and on and send the file again. If it shows its usual screen";      // no answer says nothing about a write, and the window does not know which file the Tempest is busy with: the screen first, both signs, and no advice to switch off before them
+  if (!u.answers) return "The Tempest is connected, but the new main system does not answer. " + look + (!sent.includes(1) ? ": with the official firmware on it no answer is expected, and the sample chip's file comes first. Send file 1, " + DONE + ", switch the Tempest off and on, then go on with file 2. If both files are on it already, close other MIDI programs and check again."
+    : !sent.includes(2) ? ", s" + two : ", close other MIDI programs and check again; if there is still no answer, s" + two) + tick;
+  return (!u.chip ? "The main system answers, but the sample chip has another program. Send file 1, " + DONE + ", switch the Tempest off and on, and check again." : "The sample chip is right, but this is an older main system. S" + two) + tick;
+};
+const can = (st, ticked, busy) => { const go = !!st.made && ticked && !busy; return { 1: go, 2: go && (st.sent.includes(1) || !!st.unit?.chip), 3: go, 4: go && st.sent.includes(3) }; };      // which of the four files can be sent now; the program refuses the same ones
+const haveNote = st => st.made ? "Both files are official and unchanged. The new files are ready: " + st.title + "." : st.have.length > 1 ? "Both official files are here, but the new files have to be made again: drop the official update above once more. This alone does not mean that the Tempest needs the firmware again." : st.have.length ? st.have[0] + " is here. The other file is still missing." : "";
+const sentNote = r => {                                         // r.unsure: the sending ended with an error, and what went out is not known (nothing counts as sent then); r.unsaved: sent, but the step could not be saved on the computer
+  const main = r.file === 2 || r.file === 3, kind = main ? "main system's" : "sample chip's", saved = r.unsaved ? " (This step could not be saved on the computer: after closing, the window will not remember it.)" : "";
+  if (r.lost) return (r.unsure ? "The sending ended with an error while the " + kind + " file was on its way (" + r.unsure + "). " : "The connection to the Tempest ended while the " + kind + " file was on its way. ") + "Look at the Tempest's screen. " + (main ? "If it says that it is writing, do not switch it off: " + LEDS + ", then switch it off and on" : "If it says that it is writing or finished, " + DONE + ", then switch it off and on") + (r.unsure && r.file === 3 ? " and send the official main system once more." : ({ 1: " and send the sample chip's file once more.", 2: " and press “Check the Tempest”.", 3: " and send the official sample chip's file.", 4: " and send the official sample chip's file once more." })[r.file]) + " If it still counts and the number no longer moves, nothing has been written: switch it off and on and send the file again." + saved;
+  return (main ? "Sent. The Tempest is writing now: do not switch it off until the FX 1 LEDs have reached the top and stopped. Then switch it off and on" : "Sent. Wait until the Tempest says that it is finished, then switch it off and on") + ({ 1: " and send the main system's file.", 2: " and press “Check the Tempest”.", 3: " and send the official sample chip's file.", 4: ". The Tempest has its official firmware again. You can quit the sample manager." })[r.file] + saved;
+};
+{
+const KEY = "{{KEY}}", $ = i => document.getElementById(i); let st = null, last = null, ended = false;
+const again = () => window.tempest ? tempest.show() : location.reload();      // (tempest: the web version, where this window lies inside another page)
+const note = t => { $("note").hidden = !t; $("note").firstChild.textContent = t || ""; };
+const span = s => s < 90 ? Math.max(1, Math.round(s)) + " s" : Math.round(s / 60) + " min";
+async function api(path, body, raw) {
+  const r = await fetch("/api/" + path, { method: body === undefined ? "GET" : "POST", headers: { "X-Key": KEY }, body: body === undefined ? undefined : raw ? body : JSON.stringify(body) }).catch(() => { throw Error("The sample manager is not running any more. Start it again."); });
+  const j = r.headers.get("Content-Type").startsWith("application/json") ? await r.json() : { error: await r.text() };
+  if (!r.ok) throw Error(j.error || "Something went wrong."); return j;
+}
+const act = async (path, body, raw) => { note(""); try { const r = await api(path, body, raw); await poll(true); return r || {}; } catch (e) { note(e.message); await poll(true).catch(() => 0); } };
+const mark = (id, done, off, text) => { const e = $(id); e.classList.toggle("done", done); e.classList.toggle("off", off); e.querySelector(".state").textContent = done ? "Done" : text || ""; };
+function show() {
+  $("about").textContent = st.title;
+  const run = !!st.job?.running, u = st.unit, there = u && u.answers && u.chip && u.main, busy = run || ended, ok = can(st, $("saved").checked, busy);
+  if (st.again) { $("title").textContent = "Tempest Sample Manager: firmware"; document.title = $("title").textContent; $("intro").textContent = "Install the patch again or a newer version of it, or go back to the official firmware. Your own samples and their names stay in the Tempest's memory either way."; } $("s3").hidden = st.again && st.copy; $("back").hidden = !st.made;
+  mark("s1", st.made, false); mark("s2", there, !st.made); mark("s3", st.copy, !(there || st.copied || st.copy)); $("f3").disabled = !ok[3]; $("f4").disabled = !ok[4]; for (const n of [3, 4]) $("d" + n).textContent = st.sent.includes(n) ? "sent" : "";
+  $("have").textContent = haveNote(st);
+  $("pick").disabled = busy; $("saved").disabled = busy; $("folder").textContent = st.web ? "" : st.folder; $("savefiles").hidden = !st.web; $("savefiles").disabled = busy; $("s4").hidden = !(st.web && st.copy); $("savecopy").disabled = busy;
+  $("f1").disabled = !ok[1]; $("f2").disabled = !ok[2]; $("look").disabled = !st.made || busy;
+  $("f1").classList.toggle("main", !st.sent.includes(1) && !there); $("f2").classList.toggle("main", st.sent.includes(1) && !st.sent.includes(2) && !there); $("look").classList.toggle("main", st.sent.includes(2) && !there);
+  $("d1").textContent = st.sent.includes(1) ? "sent" : ""; $("d2").textContent = st.sent.includes(2) ? "sent" : "";
+  $("unit").textContent = unitNote(u, there, st.sent, $("saved").checked);
+  $("copy").disabled = busy || st.copy || !(there || st.copied); $("copy").textContent = st.copied && !st.copy ? "Go on with the copy" : "Make the copy"; $("stop").hidden = !(run && st.job.title === "Safety copy");
+  $("copied").textContent = st.copy ? "The copy is complete and checked." : st.copied ? Math.floor(100 * st.copied / st.pages) + " % is here already." : "";
+  $("open").disabled = busy || !st.ready; $("last").textContent = !st.ready ? "" : st.again ? "Back to your sounds. What waited under “To send” is still there." : "Everything is ready.";
+}
+function job(j) {
+  const run = !!j?.running; $("job").hidden = !run;
+  if (run) { $("jobtitle").textContent = j.title; $("jobtext").textContent = j.text; const p = j.total ? j.done / j.total : 0; $("jobbar").style.width = 100 * p + "%"; const s = Date.now() / 1000; if (job.id !== j.id || job.text !== j.text) { job.id = j.id; job.text = j.text; job.t = s; job.p = p; } $("jobleft").textContent = p > job.p + .01 && s - job.t > 3 ? "about " + span((s - job.t) / (p - job.p) * (1 - p)) + " left" : ""; }
+  else if (j && last !== j.id) { last = j.id; if (j.error) note(j.error); else if (j.result?.kind === "sent") note(sentNote(j.result)); }
+}
+async function poll(now) {
+  if (ended) return; const s = await api("state" + (st && !now ? "?have=" + st.version : ""));
+  if (!s.setup) { ended = true; return again(); }
+  const changed = "made" in s; st = changed ? s : { ...st, job: s.job, version: st.version }; job(st.job); show();
+}
+const store = async (b, what, name) => { b.disabled = true; note(""); try { const r = await fetch("/api/" + what, { method: "POST", headers: { "X-Key": KEY } }); if (!r.ok) throw Error((await r.json()).error); const u = URL.createObjectURL(await r.blob()), a = document.createElement("a"); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); return true; } catch (e) { note(e.message); } finally { b.disabled = false; } };
+$("savefiles").onclick = e => store(e.target, "files.zip", "Tempest firmware.zip"); $("savecopy").onclick = async e => { $("savedcopy").textContent = "Packing 64 MB."; $("savedcopy").textContent = await store(e.target, "safety.zip", "Tempest safety copy " + new Date().toISOString().slice(0, 10) + ".zip") ? "Look for it in your downloads." : ""; };
+const give = async (files, folder) => { let bad = ""; for (const f of files) if (!await act("official?name=" + encodeURIComponent(f.name), f, true)) { if (!folder) return; bad = bad || $("note").firstChild.textContent; } if (folder) note(st.made ? "" : bad); };
+/* what was dropped: files, or a folder (Safari unpacks a zip by itself): its .syx and .zip files, also from folders inside */
+async function dropped(t) {
+  const all = [...t.items].map(x => x.webkitGetAsEntry?.()), plain = [...t.files]; if (!all.some(x => x?.isDirectory)) return give(plain);
+  const out = [], file = e => new Promise((y, n) => e.file(y, n)), part = r => new Promise((y, n) => r.readEntries(y, n));
+  const walk = async (e, deep) => { if (e.isFile) { if (!deep || /^[^.].*\.(syx|zip)$/i.test(e.name)) out.push(await file(e)); } else if (deep < 5) { const r = e.createReader(); for (let x; (x = await part(r)).length;) for (const y of x) await walk(y, deep + 1); } };
+  try { for (const e of all) if (e) await walk(e, 0); } catch (e) { return note("This folder can't be read: " + e.message); }
+  if (out.length > 40) return note("There are too many files in this folder. Drop the official update itself: the zip, or its two .syx files."); if (!out.length) return note("There are no .syx files in this folder."); await give(out, true);
+}
+$("note").lastChild.onclick = () => note(""); $("pick").onclick = () => $("files").click(); $("files").onchange = e => { give([...e.target.files]); e.target.value = ""; };
+addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drag"); }); addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("drag"); });
+addEventListener("drop", e => { e.preventDefault(); document.body.classList.remove("drag"); dropped(e.dataTransfer); });
+$("saved").onchange = show; $("f1").onclick = () => act("firmware", { file: 1 }); for (const n of [2, 3, 4]) $("f" + n).onclick = () => act("firmware", { file: n }); $("look").onclick = () => act("look", {});
+$("copy").onclick = () => act("copy", {}); $("stop").onclick = () => act("stop", {}); $("open").onclick = async () => { if (await act("open", {})) again(); };
+$("quit").onclick = async () => { if (await act("quit", {})) { ended = true; show(); note("The sample manager has stopped. You can close this window."); } };
+(async function turn() { try { await poll(!st); } catch (e) { note(e.message); } if (!ended) setTimeout(turn, 500); })();
+}
+</script>
+</body>
+</html>

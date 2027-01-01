@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tempest Sample Manager</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16171a);--side:light-dark(#f1f1f3,#1e2024);--line:light-dark(#d9dade,#34373d);--ink:light-dark(#17181b,#eceef1);--dim:light-dark(#5c6068,#a3a8b1);--red:light-dark(#c8321a,#ff6a4d);--redbg:light-dark(#c8321a,#d43f24);--pick:light-dark(#fde9e4,#3a231e);--wave:light-dark(#17181b,#eceef1);--off:light-dark(#c3c5cb,#4b4f57);--ok:light-dark(#19733f,#5cc98b)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;height:100vh;display:grid;grid-template-rows:auto auto 1fr auto;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input{font:inherit;color:inherit}
+button{background:none;border:1px solid var(--line);border-radius:7px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+button:hover:not(:disabled){border-color:var(--dim)}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--redbg);border-color:var(--redbg);color:#fff;font-weight:600}
+button.plain{border-color:transparent;padding:4px 8px}
+select,input[type=text],input[type=search],input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 9px;width:100%}
+:focus-visible{outline:2px solid var(--red);outline-offset:1px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 18px;border-bottom:1px solid var(--line)}
+h1{font-size:19px;margin:0}
+h2{font-size:16px;margin:0}
+#link{display:flex;align-items:center;gap:8px}
+#link i{width:9px;height:9px;border-radius:50%;background:var(--off)}
+#link.on i{background:var(--ok)}
+#room{flex:1 1 200px;max-width:330px;font-size:13px;color:var(--dim)}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:4px}
+.bar b{display:block;height:100%;background:var(--redbg);width:0}
+.grow{flex:1}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#note{padding:9px 18px;background:var(--pick);display:flex;gap:12px;align-items:center}
+#note span{flex:1;overflow-wrap:anywhere}
+body.stopped header,body.stopped main,body.stopped #job{opacity:.45;pointer-events:none}
+main{display:grid;grid-template-columns:minmax(330px,5fr) minmax(380px,6fr);overflow:hidden}
+#left{display:grid;grid-template-rows:auto 1fr;border-right:1px solid var(--line);overflow:hidden}
+#find{display:grid;gap:9px;padding:12px 18px}
+#tabs{display:flex;gap:4px;flex-wrap:wrap}
+#tabs button{border-color:transparent;padding:4px 10px}
+#tabs [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#list{overflow-y:auto;margin:0;padding:0 10px 14px;list-style:none;outline-offset:-2px}
+#list li{display:grid;grid-template-columns:32px 32px 1fr auto auto;gap:8px;align-items:center;padding:3px 8px;border-radius:7px;cursor:default;content-visibility:auto;contain-intrinsic-height:36px;scroll-margin:40px}
+#list li[aria-selected=true]{background:var(--pick)}
+#list li.over{outline:2px dashed var(--red);outline-offset:-2px}
+#list .n{color:var(--dim);font-variant-numeric:tabular-nums;text-align:right}
+#list .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .own .t{font-weight:600}
+#list .free .t{color:var(--dim)}
+#list .s{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+.mark{font-size:12px;border-radius:4px;padding:1px 6px;border:1px solid currentColor;color:var(--red)}
+.mark.wait{color:#fff;background:var(--redbg);border-color:var(--redbg)}
+.play{width:30px;height:30px;padding:0;border-color:transparent;font-size:13px;line-height:1}
+.play.on{color:var(--red)}
+#right{overflow-y:auto;background:var(--side);display:grid;align-content:start}
+#right>section{padding:16px 18px;border-bottom:1px solid var(--line);display:grid;gap:11px}
+.dim{color:var(--dim)}
+.small{font-size:13px}
+.w{position:relative;height:84px;background:var(--bg);border:1px solid var(--line);border-radius:7px;touch-action:none;overflow:hidden}
+.w canvas{width:100%;height:100%;display:block;color:var(--wave);caret-color:var(--off);outline-color:var(--red)}
+.w .h{position:absolute;top:0;bottom:0;width:18px;margin-left:-9px;cursor:ew-resize}
+.w .h::after{content:"";position:absolute;left:7px;width:4px;top:0;bottom:0;background:var(--red)}
+.w .h.rep{top:50%}
+.w .h.rep::after{background:var(--ink)}
+.w .ph{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ok);box-shadow:0 0 0 1px var(--bg);pointer-events:none}
+.w p{position:absolute;inset:0;margin:0;display:grid;place-items:center;color:var(--dim)}
+.item{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px;display:grid;gap:9px}
+.item .top{display:grid;grid-template-columns:30px 74px 1fr auto;gap:7px;align-items:center}
+.item .cut{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.item .cut input[type=number]{width:92px;display:inline-block;margin-left:6px}
+.bad{color:var(--red)}
+#rec .set{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:end}
+#rec .set label{display:grid;gap:3px;font-size:13px;color:var(--dim)}
+#rec .set input{width:84px;color:var(--ink)}
+#rec .set select{color:var(--ink);max-width:260px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button{border-color:transparent;padding:4px 10px}
+.tabs [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#meter{height:8px;margin:0}
+#meter b{background:var(--ok);transition:width .1s linear}
+#meter.hot b{background:var(--redbg)}
+#drop{border:2px dashed var(--line);border-radius:10px;padding:20px;text-align:center;display:grid;gap:9px;justify-items:center}
+body.drag #drop{border-color:var(--red);background:var(--pick)}
+#sendbar{position:sticky;bottom:0;background:var(--side)}
+footer{border-top:1px solid var(--line);padding:10px 18px;display:grid;gap:3px}
+footer .bar{margin:0;height:8px}
+.wait b{width:35%!important;animation:go 1.4s infinite ease-in-out}
+@keyframes go{from{margin-left:-35%}to{margin-left:100%}}
+@media(prefers-reduced-motion:reduce){.wait b{animation:none;width:100%!important;opacity:.4}}
+dialog{border:1px solid var(--line);border-radius:12px;padding:20px;max-width:min(560px,92vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0008}
+dialog ul{margin:10px 0;padding-left:20px;max-height:40vh;overflow:auto}
+dialog p{margin:8px 0}
+dialog .row{justify-content:flex-end;margin-top:16px}
+#baks li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 0}
+#baks{padding:0}#baks .row{flex-wrap:nowrap;margin:0}
+@media(max-width:760px){body{height:auto}main{grid-template-columns:minmax(0,1fr);overflow:visible}#left{border:0;height:60vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Tempest sounds <span id="about" class="small dim"></span></h1>
+  <div id="link"><i></i><span id="linktext">Not connected</span><button id="connect">Connect</button></div>
+  <div id="room" title="The room for your own sounds, and how many minutes of sound fit into it"><span id="roomtext"></span><div class="bar"><b id="roombar"></b></div></div>
+  <span class="grow"></span>
+  <div class="row"><button id="undo">Undo last change</button><button id="restore">Restore…</button><button id="backup">Back up</button><button id="firmware" title="Install a newer version of the patch, or go back to the official firmware">Firmware…</button><button id="quit" title="Stop the sample manager. Nothing on the Tempest changes.">Quit</button></div>
+</header>
+<div id="note" role="alert" hidden><span></span><button>Close</button></div>
+<main>
+  <div id="left">
+    <div id="find"><input type="search" id="q" placeholder="Search name or number" aria-label="Search name or number"><div id="tabs"></div></div>
+    <ul id="list" role="listbox" aria-label="Sounds" tabindex="0"></ul>
+  </div>
+  <div id="right">
+    <section id="one" hidden></section>
+    <section id="rec" aria-label="Record from the Tempest" hidden></section>
+    <section>
+      <div class="row"><h2>To send</h2><span class="dim small" id="hint"></span><span class="grow"></span><button class="plain" id="clear">Clear</button></div>
+      <div id="items" style="display:grid;gap:10px"></div>
+      <div id="drop"><span>Drop sound files or a folder here for the next free numbers,<br>or a file onto a number in the list to replace that sound.</span><div class="row"><button id="pick">Choose files</button><button id="record">Record from the Tempest</button></div><input type="file" id="files" multiple hidden accept="audio/*,.wav,.aif,.aiff,.flac,.mp3,.m4a"></div>
+      <div class="row" id="mend" hidden><span class="small grow" id="mendtext"></span><button id="fix">Repair them</button></div>
+      <div class="row" id="eng" hidden><span class="small grow" id="engtext"></span><button id="engname">Name them</button></div>
+      <div class="row" id="pic" hidden><span class="small grow" id="pictext"></span><button id="picmake">Make them</button></div>
+      <div class="row" id="sendbar"><span class="dim small grow" id="cost" title="More than the sounds alone: every Send uses at least 128 KB."></span><button class="main" id="send">Send</button></div>
+    </section>
+  </div>
+</main>
+<footer id="job" hidden><div class="row"><b id="jobtitle"></b><span id="jobtext" class="dim"></span><span class="grow"></span><span id="jobleft" class="dim"></span></div><div class="bar" id="jobbar"><b></b></div></footer>
+<dialog id="ask"></dialog>
+<script>
+"use strict"; {
+const KEY = "{{KEY}}", $ = i => document.getElementById(i), MB = 1 / 1048576;
+let st = null, tab = "all", sel = null, shownItems = "", lastJob = null, src = null, playing = null, run = null, ctx = null, busy = false;
+const seen = new Map();                                      // pictures of sounds already fetched
+const h = (tag, o = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(o)) k in e && k !== "list" ? e[k] = v : e.setAttribute(k, v); e.append(...kids.filter(k => k != null)); return e; };
+const secs = s => s < 10 ? s.toFixed(2) + " s" : s.toFixed(1) + " s";
+const size = b => b < 999.5 * 1024 ? Math.max(1, Math.round(b / 1024)) + " KB" : (b * MB).toFixed(1) + " MB";
+const span = s => s < 90 ? Math.max(1, Math.round(s)) + " s" : Math.round(s / 60) + " min";
+const note = t => { $("note").hidden = !t; $("note").firstChild.textContent = t || ""; };
+async function api(path, body, raw) {
+  const r = await fetch("/api/" + path, { method: body === undefined ? "GET" : "POST", headers: { "X-Key": KEY }, body: body === undefined ? undefined : raw ? body : JSON.stringify(body) }).catch(() => { throw Error("The sample manager is not running any more. Start it again."); });
+  if (raw === "bytes" && r.ok) return r.arrayBuffer();
+  const j = r.headers.get("Content-Type").startsWith("application/json") ? await r.json() : { error: await r.text() };
+  if (!r.ok) throw Error(j.error || "Something went wrong."); return j;
+}
+const act = async (path, body, raw) => { note(""); try { const r = await api(path, body, raw); await poll(true); return r; } catch (e) { note(e.message); await poll(true).catch(() => 0); } };
+
+/* listening */
+function stop() { if (src) { src.onended = null; try { src.stop(); } catch {} } src = playing = run = null; marks(); tick(); }
+const base = w => w?.replace("whole&", ""), cuttable = x => !x.cycle && x.kind !== "ref" && !(x.kind === "copy" && st.slots[x.source]?.looped);
+async function play(what, from) {                            // from: start that many seconds into it; without, a second call stops
+  if (from == null && base(playing) === what) return stop();
+  stop(); ctx ??= new AudioContext(); ctx.resume(); playing = what; marks();
+  try {
+    const x = st.items.find(x => what.endsWith("item=" + x.id)), cut = x && cuttable(x) && !what.startsWith("whole"), b = await api("wav?" + what, undefined, "bytes"), d = await ctx.decodeAudioData(b); if (playing !== what) return;
+    src = ctx.createBufferSource(); src.buffer = d; src.connect(ctx.destination); src.onended = stop; from = Math.min(from || 0, d.duration); src.start(0, from);
+    run = { from, t0: ctx.currentTime - from, a: cut ? x.start : 0, b: cut ? x.end ?? x.whole : Infinity, l: cut ? x.loop : null, id: x && cuttable(x) ? x.id : null }; marks(); tick();
+  } catch (e) { if (playing === what) stop(); note(e.message === "unknown" ? "This sound is only on the Tempest. Select it and choose “Read from the Tempest” to listen to it here." : e.message); }
+}
+/* the place that sounds now, in seconds of the picture; past the end it goes round if the sound repeats */
+function at() { if (!run) return null; const u = run.a + Math.max(run.from, ctx.currentTime - run.t0 - (ctx.outputLatency || 0)); return u <= run.b ? u : run.l == null ? run.b : run.l + (u - run.b) % Math.max(.001, run.b - run.l); }
+function tick() { const u = at(); for (const w of document.querySelectorAll(".w")) { const e = w.lastChild, T = w.secs(); e.hidden = u == null || w.dataset.p !== base(playing) || u > T; if (!e.hidden) e.style.left = u / T * 100 + "%"; } if (run) requestAnimationFrame(tick); }
+const hint = () => { $("hint").textContent = run?.id ? "While it plays: S sets the start here, E the end." : st?.items.length ? "Nothing changes on the Tempest until you send." : ""; };
+document.addEventListener("keydown", e => {
+  const k = e.key.toLowerCase(), x = run?.id && st.items.find(x => x.id === run.id); if (!x || k !== "s" && k !== "e" || e.repeat || e.metaKey || e.ctrlKey || e.altKey || $("ask").open || /^(text|search|number|select-one)$/.test(e.target.type)) return;
+  e.preventDefault(); const u = at(); if (k === "s") return act("edit", { id: x.id, start: u, ...(u > (x.end ?? x.whole) - .005 ? { end: null } : {}) });
+  stop(); act("edit", { id: x.id, end: u > x.whole - .005 ? null : u, ...(u < x.start + .005 ? { start: 0 } : {}) });
+});
+function marks() { hint(); for (const b of document.querySelectorAll(".play")) { const on = b.dataset.p === base(playing); b.classList.toggle("on", on); b.textContent = on ? "■" : "▶"; } }
+const player = (what, name) => { const b = h("button", { className: "play", type: "button", title: "Listen", ariaLabel: "Listen to " + name, tabIndex: what.startsWith("slot") ? -1 : 0 }, "▶"); b.dataset.p = what; b.onclick = e => { e.stopPropagation(); play(what); }; return b; };
+
+/* the picture of a sound, with movable start and end */
+function wave(what, key, o) {
+  const c = h("canvas", { title: "Click to listen from here" }), line = h("i", { className: "ph", hidden: true }), box = h("div", { className: "w" }, c); box.dataset.p = base(what); let data = null, a = o.start || 0, b = o.end ?? o.whole, l = o.loop;
+  const draw = () => {
+    const W = c.clientWidth, H = c.clientHeight, r = devicePixelRatio || 1; if (!W || !data) return; c.width = W * r; c.height = H * r; const g = c.getContext("2d"), cs = getComputedStyle(c); g.scale(r, r);
+    const n = data.length / 2, top = Math.max(2000, ...data.map(Math.abs)), on = cs.color, off = cs.caretColor;
+    for (let x = 0; x < W; x++) { const i = Math.floor(x / W * n), j = Math.max(i + 1, Math.floor((x + 1) / W * n)); let lo = 0, hi = 0; for (let k = i; k < j && k < n; k++) { lo = Math.min(lo, data[2 * k]); hi = Math.max(hi, data[2 * k + 1]); } const t = x / W * o.whole; g.fillStyle = o.cut && (t < a || t > b) ? off : on; const y = H / 2 - hi / top * H * .46; g.fillRect(x, y, 1, Math.max(1, (hi - lo) / top * H * .46)); }
+    if (c.cuts) { g.fillStyle = cs.outlineColor; for (const t of c.cuts) g.fillRect(Math.round(t / o.whole * W), 0, 2, H); }
+  };
+  box.secs = () => o.cut ? o.whole : data?.secs ?? o.whole;
+  const got = (p, secs) => { if (p) { data = p; p.secs = secs; seen.set(key, p); draw(); } else box.prepend(h("p", {}, "Only on the Tempest, no picture yet")); };
+  if (seen.has(key)) data = seen.get(key); else api("peaks?" + what).then(r => got(r.peaks, r.seconds), () => 0);
+  new ResizeObserver(draw).observe(box); c.redraw = draw;
+  box.onpointerdown = ev => {                                // a click, not a drag: listen from there; inside the piece to its end, outside of it the uncut sound
+    if (ev.button || ev.target.closest(".h") || !data) return; const x0 = ev.clientX;
+    box.onpointerup = m => { box.onpointerup = null; if (Math.abs(m.clientX - x0) > 4) return; const r = box.getBoundingClientRect(), t = Math.max(0, (m.clientX - r.left) / r.width * box.secs()), p = box.dataset.p, x = st.items.find(x => p === "item=" + x.id);
+      if (x && cuttable(x)) t >= x.start && t < (x.end ?? x.whole) ? play(p, t - x.start) : play("whole&" + p, t); else play(p, t); };
+  };
+  if (o.cut) {
+    const hs = (l == null ? ["Start", "End"] : ["Start", "End", "Repeats from"]).map((k, i) => {
+      const e = h("div", { className: i > 1 ? "h rep" : "h", tabIndex: 0, role: "slider", ariaLabel: k, title: k, ariaValueMin: 0, ariaValueMax: o.whole }); const put = () => i > 1 ? o.again(l) : o.cut(a, b >= o.whole - 1e-6 ? null : b); const set = v => { i > 1 ? l = Math.max(a, Math.min(b - .005, v)) : i ? b = Math.min(o.whole, Math.max(a + .005, v)) : a = Math.max(0, Math.min(b - .005, v)); place(); };
+      e.onpointerdown = ev => { ev.preventDefault(); e.focus(); e.setPointerCapture(ev.pointerId); busy = true; const r = box.getBoundingClientRect(); const go = m => set((m.clientX - r.left) / r.width * o.whole); e.onpointermove = go; e.onpointerup = e.onpointercancel = m => { if (m.type === "pointerup") go(m); e.onpointermove = e.onpointerup = e.onpointercancel = null; busy = false; put(); }; };
+      e.onkeydown = ev => { const d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (!d) return; ev.preventDefault(); ev.stopPropagation(); set((i > 1 ? l : i ? b : a) + d * (ev.shiftKey ? .1 : .005)); clearTimeout(e.t); busy = true; e.t = setTimeout(() => { busy = false; put(); }, 500); };
+      box.append(e); return e;
+    });
+    var place = () => { (l == null ? [a, b] : [a, b, l]).forEach((v, i) => { hs[i].style.left = v / o.whole * 100 + "%"; hs[i].ariaValueNow = v.toFixed(3); hs[i].ariaValueText = secs(v); }); o.moved?.(a, b, l); draw(); };
+    queueMicrotask(place);
+  }
+  box.append(line); return box;
+}
+
+/* the list */
+const waiting = i => st.items.find(x => x.slot === i);
+const kinds = { all: ["All", () => true], own: ["Mine", s => s.own && !s.mended], factory: ["Factory", s => s.slot < st.factory], free: ["Free numbers", s => s.slot >= st.factory && !s.own && !s.engine && !s.kept] };
+function list() {
+  const q = $("q").value.trim().toLowerCase(), L = $("list"), keep = L.scrollTop, ok = kinds[tab][1];
+  const rows = st.slots.filter(s => ok(s) && (!q || (s.name + " " + (s.factory || "")).toLowerCase().includes(q) || String(s.slot + 1).startsWith(q)));
+  $("tabs").replaceChildren(...Object.entries(kinds).map(([k, [t, f]]) => h("button", { type: "button", ariaPressed: String(k === tab), onclick: () => { tab = k; list(); $("list").scrollTop = 0; } }, t + " " + st.slots.filter(f).length)));
+  L.replaceChildren(...rows.map(s => {
+    const eng = s.engine && !s.own, w = waiting(s.slot), free = s.slot >= st.factory && !s.own && !eng && !s.kept, name = s.kept ? "Not available" : free ? "Free" : s.name || "Sound " + (s.slot + 1);
+    const li = h("li", { role: "option", id: "s" + s.slot, className: free ? "free" : s.own ? "own" : "", ariaSelected: String(sel === s.slot) },
+      free || eng ? h("span") : player("slot=" + s.slot, name), h("span", { className: "n" }, String(s.slot + 1)), h("span", { className: "t", title: s.own && s.factory ? "Instead of " + s.factory : "" }, name),
+      w ? h("span", { className: "mark wait" }, { rename: "new name", remove: "remove" }[w.kind] || "to send") : s.own && s.factory ? h("span", { className: "mark" }, s.mended ? "repaired" : "replaced") : eng ? h("span", { className: "mark" }, "engine") : h("span"), h("span", { className: "s" }, free || eng || s.kept ? "" : s.looped ? "looped" : secs(s.seconds)));
+    li.onclick = () => choose(s.slot); li.ondblclick = () => !free && !eng && play("slot=" + s.slot);
+    li.ondragover = e => { e.preventDefault(); e.stopPropagation(); li.classList.add("over"); }; li.ondragleave = () => li.classList.remove("over"); li.ondrop = e => { e.preventDefault(); e.stopPropagation(); li.classList.remove("over"); undrag(); dropped(e.dataTransfer).then(f => f.length && add(f, s.slot)); };
+    return li;
+  }));
+  if (!rows.length) L.append(h("p", { className: "dim", style: "padding:0 8px" }, tab === "own" && !q ? "No sounds of your own yet. Drop a file onto a number, or on the right." : "Nothing found."));
+  L.scrollTop = keep; L.setAttribute("aria-activedescendant", sel == null ? "" : "s" + sel); marks();
+}
+function choose(i, scroll) { sel = i; for (const li of $("list").querySelectorAll("li")) li.ariaSelected = String(li.id === "s" + i); $("list").setAttribute("aria-activedescendant", "s" + i); if (scroll) $("s" + i)?.scrollIntoView({ block: "nearest" }); detail(); }
+$("list").onkeydown = e => {
+  const L = [...$("list").querySelectorAll("li")].map(l => +l.id.slice(1)), k = L.indexOf(sel), go = { ArrowDown: 1, ArrowUp: -1, PageDown: 12, PageUp: -12, Home: -999, End: 999 }[e.key];
+  if (go && L.length) { e.preventDefault(); choose(L[Math.max(0, Math.min(L.length - 1, k < 0 ? 0 : k + go))], true); }
+  else if (e.key === " " && sel != null) { e.preventDefault(); if (st.slots[sel].name || st.slots[sel].own) play("slot=" + sel); }
+};
+document.addEventListener("keydown", e => { if (e.key === "/" && !/INPUT/.test(e.target.tagName)) { e.preventDefault(); $("q").focus(); } });
+
+/* the chosen sound */
+function detail() {
+  const box = $("one"), s = st.slots[sel]; box.hidden = !s; if (!s) return;
+  if (s.kept) { box.replaceChildren(h("div", { className: "row" }, h("h2", {}, s.slot + 1 + "  Not available")), h("p", { className: "small" }, "Numbers 638 to 640 take no sample in this version. On the Tempest they are silent.")); return; }
+  if (s.engine && !s.own) { box.replaceChildren(h("div", { className: "row" }, h("h2", {}, s.slot + 1 + "  " + s.name)), h("p", { className: "small" }, "A drum engine of the sample chip (in the Afterstorm firmware): it makes its sound itself, so there is nothing to listen to here and no sample can go on this number. On the Tempest, choose it as the sample of oscillator 3 or 4; the four settings of the Sample page are its knobs.")); return; }
+  const free = s.slot >= st.factory && !s.own, w = waiting(s.slot), job = running(), n = s.slot + 1;
+  const name = free ? "Free" : s.name || "Sound " + n, kids = [h("div", { className: "row" }, free ? null : player("slot=" + s.slot, name), h("h2", {}, n + "  " + name), h("span", { className: "dim small" }, free ? "" : (s.mended ? "factory, repaired" : s.own ? s.factory ? "yours, instead of " + s.factory : "yours" : "factory") + ", " + (s.looped ? "looped" : secs(s.seconds)) + (s.borrowed ? ", uses factory audio and almost no room of its own" : s.shares != null ? ", shares the audio of " + (s.shares + 1) + " and takes almost no room of its own" : ", " + size(s.bytes))))];
+  if (!free) kids.push(wave("slot=" + s.slot, "slot" + s.slot + ":" + st.changes + ":" + (s.known = s.known || 0), { whole: s.seconds }));
+  const b = (t, f, o = {}) => h("button", { type: "button", onclick: f, ...o }, t);
+  kids.push(h("div", { className: "row" }, b(free ? "Put a file here" : "Replace with a file", () => pick(s.slot)),
+    free ? null : b("Use on another number", () => act("copy", { source: s.slot }), { title: "A new number that plays this sound, or a part of it. Needs almost no space, unless you cut off its end." }),
+    s.own && !s.mended ? b("Rename", () => rename(s)) : null, s.own ? b(s.mended ? "Bring back the original" : s.factory ? "Bring back " + s.factory : "Remove", () => act("remove", { slot: s.slot })) : null,
+    s.own && st.connected ? b("Read from the Tempest", async () => { const r = await act("fetch", { slot: s.slot }); if (r) for (const k of [...seen.keys()]) if (k.startsWith("slot" + s.slot + ":")) seen.delete(k); }, { disabled: job, title: "Copies this sound to the computer, so you can see it and listen to it here." }) : null));
+  if (w) kids.push(h("span", { className: "small bad" }, { rename: "Waits to be renamed: " + w.name, remove: "Waits to be removed" }[w.kind] || "Waits to be replaced by: " + w.name));
+  box.replaceChildren(...kids); marks();
+}
+async function rename(s) { const f = h("input", { type: "text", value: s.name, maxLength: 38, id: "newname" }), ok = await ask("Rename " + (s.slot + 1), [h("label", {}, "Name on the Tempest's display", f), h("p", { className: "dim small" }, "The display has room for about 18 characters.")], "Rename"); if (ok) act("rename", { slot: s.slot, name: f.value }); }
+
+/* what waits to be sent */
+function items() {
+  const now = JSON.stringify([st.items, st.connected]); if (now === shownItems || busy || $("items").contains(document.activeElement) && document.activeElement.tagName === "INPUT" && document.activeElement.dataset.dirty) return; shownItems = now;
+  const on = document.activeElement?.id;
+  $("items").replaceChildren(...st.items.map(x => {
+    if (x.kind === "engines") return h("div", { className: "item" }, h("div", { className: "row" }, h("span", { className: "grow" }, "Names for the drum engines, 633 to 637, on the Tempest's display."), h("button", { type: "button", className: "plain", ariaLabel: "Take out the names", title: "Take out", onclick: () => act("drop", { id: x.id }) }, "✕")));
+    if (x.kind === "pictures") return h("div", { className: "item" }, h("div", { className: "row" }, h("span", { className: "grow" }, "Waveform pictures for " + st.nopic + " sounds, for the Tempest's Sample page."), h("button", { type: "button", className: "plain", ariaLabel: "Take out the pictures", title: "Take out", onclick: () => act("drop", { id: x.id }) }, "✕")));
+    if (x.kind === "waves") return h("div", { className: "item" }, h("div", { className: "row" }, h("span", { className: "grow" }, "Repair " + st.buzz + " factory waveforms that buzz. Same numbers, same names."), h("button", { type: "button", className: "plain", ariaLabel: "Take out the repair", title: "Take out", onclick: () => act("drop", { id: x.id }) }, "✕")));
+    const s = st.slots[x.slot], old = s.own || s.slot < st.factory ? s.name : "", snd = !["rename", "remove"].includes(x.kind), drop = h("button", { type: "button", className: "plain", ariaLabel: "Take out " + (x.name || s.name), title: "Take out", onclick: () => act("drop", { id: x.id }) }, "✕");
+    if (!snd) return h("div", { className: "item" }, h("div", { className: "row" }, h("b", {}, String(x.slot + 1)), h("span", { className: "grow" }, x.kind === "rename" ? s.name + " → " + x.name : s.factory ? s.name + " goes, " + s.factory + " comes back" : s.name + " goes, the number is free again"), drop), x.kind === "remove" && s.own && !s.mended && !s.borrowed && s.shares == null ? h("span", { className: "small dim" }, "Its " + size(s.bytes) + " on the chip stay taken, so “Undo” can bring it back.") : null);
+    const field = (o, f) => { const e = h("input", o); e.oninput = () => e.dataset.dirty = 1; e.onchange = async () => { delete e.dataset.dirty; shownItems = ""; await f(e.value); }; e.onkeydown = k => { if (k.key === "Enter") e.blur(); }; return e; };      // no value back: false would cancel the key
+    const num = field({ type: "number", min: 1, max: st.slots.length, value: x.slot + 1, ariaLabel: "Number", id: "n" + x.id }, v => act("edit", { id: x.id, slot: Math.round(+v) - 1 })), name = field({ type: "text", value: x.name, placeholder: old || "No name", maxLength: 38, ariaLabel: "Name", id: "t" + x.id }, v => act("edit", { id: x.id, name: v }));
+    const edit = (start, end) => act("edit", { id: x.id, start, end }), cut = cuttable(x);
+    const a = field({ type: "number", step: .01, min: 0, value: x.start.toFixed(3), ariaLabel: "Start in seconds", id: "a" + x.id }, v => edit(+v, x.end)), b = field({ type: "number", step: .01, min: 0, value: (x.end ?? x.whole).toFixed(3), ariaLabel: "End in seconds", id: "b" + x.id }, v => edit(x.start, +v >= x.whole ? null : +v));
+    const again = v => act("edit", { id: x.id, loop: v }), l = field({ type: "number", step: .01, min: 0, value: (x.loop ?? 0).toFixed(3), ariaLabel: "Repeats from, in seconds", id: "r" + x.id }, v => again(+v));
+    return h("div", { className: "item" }, h("div", { className: "top" }, player("item=" + x.id, x.name || old), num, name, drop),
+      wave("whole&item=" + x.id, x.id, { whole: x.whole, start: x.start, end: x.end, cut: cut ? edit : null, loop: x.loop, again, moved: (p, q, m) => { if (m != null && !l.dataset.dirty) l.value = m.toFixed(3); if (!a.dataset.dirty) a.value = p.toFixed(3); if (!b.dataset.dirty) b.value = q.toFixed(3); } }),
+      cut ? h("div", { className: "cut small" }, h("label", {}, "Start", a), h("label", {}, "End", b), x.loop != null ? h("label", {}, "Repeats from", l) : null, h("span", { className: "dim" }, secs(x.seconds) + " of " + secs(x.whole) + (x.bytes ? ", " + size(x.bytes) : ""))) : null,
+      x.short ? h("label", { className: "small" }, h("input", { type: "checkbox", checked: x.cycle, id: "c" + x.id, onchange: e => act("edit", { id: x.id, cycle: e.target.checked }) }), " This is one cycle of a wave: repeat it for as long as the note sounds") : null,
+      x.kind === "file" && !x.cycle ? h("div", { className: "cut small" }, h("label", { title: "Raises the sound until its loudest point is at full level, as in nearly all factory sounds. A chopped loop keeps the balance between its pieces." }, h("input", { type: "checkbox", checked: x.level, id: "l" + x.id, onchange: e => act("edit", { id: x.id, level: e.target.checked }) }), " Full level, like the factory sounds"), h("label", { title: "Not one sample is changed: no short fades, no smooth joint, and the markers stay where you put them. It can click where the sound starts or ends loud." }, h("input", { type: "checkbox", checked: x.exact, id: "x" + x.id, onchange: e => act("edit", { id: x.id, exact: e.target.checked }) }), " Exactly as it is"), h("label", { title: "The sound plays to its end once, then repeats from the lower marker until the note stops. The joint is made smooth. For a drum loop, move the marker to the very start." }, h("input", { type: "checkbox", checked: x.loop != null, id: "s" + x.id, onchange: e => again(e.target.checked ? x.start + ((x.end ?? x.whole) - x.start) / 2 : null) }), " Sound for as long as the note"), h("span", { className: "grow" }), x.seconds >= .1 ? h("button", { type: "button", className: "plain", id: "h" + x.id, onclick: () => chop(x), title: "Cuts a loop at its hits and puts the pieces on numbers in a row" }, "Chop at the hits…") : null) : null,
+      x.bad ? h("span", { className: "small bad" }, x.bad) : null, h("span", { className: "small dim" }, [old && "Replaces " + old, x.kind === "copy" && (x.end == null ? "Shares the audio of " : "A copy from ") + (x.source + 1), x.kind === "ref" && "From the backup", !cut && x.bytes && size(x.bytes), x.kind !== "file" && !x.bytes && !x.bad && "Takes almost no room", ...x.did, x.long && "The Tempest's name box has room for \u201c" + x.fits + "\u201d"].filter(Boolean).map(t => t[0].toUpperCase() + t.slice(1)).join(". ")));
+  })); if (on && /^[ntabclhrsx][0-9a-f]{8}$/.test(on)) $(on)?.focus(); marks();
+}
+function bars() {
+  const c = st.cost, n = st.items.length, job = running();
+  $("about").textContent = st.about; $("link").className = st.connected ? "on" : ""; $("linktext").textContent = st.connected ? st.demo ? "Practice Tempest (demo)" : "Tempest connected" : "Not connected"; $("connect").textContent = st.connected ? "Disconnect" : "Connect"; $("connect").disabled = job; $("firmware").hidden = st.demo; $("firmware").disabled = job;
+  $("room").hidden = !st.connected; $("roomtext").textContent = ((st.size - st.used) * 2 * MB).toFixed(1) + " MB free, about " + span((st.size - st.used) / st.rate); $("roombar").style.width = st.used / st.size * 100 + "%";
+  $("undo").disabled = job || !st.connected || !st.changes; $("backup").disabled = job || !st.connected || !st.slots.some(s => s.own); $("restore").disabled = job || !st.connected;
+  $("clear").hidden = !n; hint(); $("send").disabled = job || !n || !st.connected || !c.room || st.items.some(x => x.bad); $("send").textContent = n > 1 ? "Send " + n + " changes" : "Send";
+  $("mend").hidden = !st.connected || !st.buzz || st.items.some(x => x.kind === "waves"); $("mendtext").textContent = st.buzz + " short factory waveforms (370 to 464) buzz, because one stored value is wrong. Corrected copies can take their place."; $("fix").disabled = job;
+  $("eng").hidden = !st.connected || !st.unnamed || st.items.some(x => x.kind === "engines"); $("engtext").textContent = "Numbers 633 to 637 are the drum engines (Kick, FM Drum, Snare, Clap, Metal). The Tempest shows them as User 169 to 173 until they get their names."; $("engname").disabled = job;
+  $("pic").hidden = !st.connected || !st.nopic || st.items.some(x => x.kind === "pictures"); $("pictext").textContent = st.nopic > st.oldpic ? st.nopic + " sounds have no picture yet. With pictures the Tempest draws the waveform on its Sample page." : "The waveform pictures of " + st.nopic + " sounds do not say how long the sound is. New ones let the Tempest show on the wave where Length ends the sound (needs main system LENLINE or newer)."; $("picmake").disabled = job;
+  $("cost").textContent = !n ? "" : !c.room ? "Not enough room on the chip." : "Takes " + (c.bytes * MB).toFixed(2) + " MB and about " + span(c.seconds + 3) + ". Several changes sent together take less room than one by one.";
+}
+
+/* adding files */
+let target = null; const pick = i => { target = i; $("files").multiple = i == null; $("files").value = ""; $("files").click(); };
+$("pick").onclick = () => pick(null); $("files").onchange = e => add(e.target.files, target);
+async function add(files, slot) {
+  files = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })); note(""); if (slot != null && files.length > 1) { note("Drop one file at a time onto a number. For several files, use the field on the right."); return; }
+  const bad = new Set(), told = $("drop").querySelector("span"), was = [...told.childNodes]; let n = 0;
+  for (const f of files) {
+    if (files.length > 3) told.textContent = "Reading " + (n + 1) + " of " + files.length + "…";
+    try { await api("file?name=" + encodeURIComponent(f.name) + (slot == null ? "" : "&slot=" + slot), f, true); } catch (e) {
+      if (slot == null && files.length > 1 && /extra numbers are taken/.test(e.message)) { bad.add("Every extra number is taken now. " + (files.length - n) + (files.length - n > 1 ? " files were" : " file was") + " not added, from “" + f.name + "” on."); break; }
+      bad.add(e.message);
+    } n++;
+  }
+  told.replaceChildren(...was); await poll(true); if (bad.size) note([...bad].slice(0, 6).join(" ") + (bad.size > 6 ? " And " + (bad.size - 6) + " more." : ""));
+}
+/* what was dropped: files, and the sound files inside of folders */
+async function dropped(t) {
+  const all = [...t.items].map(x => x.webkitGetAsEntry?.()), plain = [...t.files]; if (!all.some(x => x?.isDirectory)) return plain;
+  const out = [], file = e => new Promise((y, n) => e.file(y, n)), part = r => new Promise((y, n) => r.readEntries(y, n));
+  const walk = async (e, deep) => { if (e.isFile) { if (!deep || /^[^.].*\.(wav|aiff?|flac|mp3|m4a|caf|ogg)$/i.test(e.name)) out.push(await file(e)); } else if (deep < 8) { const r = e.createReader(); for (let x; (x = await part(r)).length;) for (const y of x) await walk(y, deep + 1); } };
+  try { for (const e of all) if (e) await walk(e, 0); } catch (e) { note("A dropped folder can't be read: " + e.message); return []; }
+  if (!out.length) note("There are no sound files in this folder."); return out;
+}
+const undrag = () => document.body.classList.remove("drag"); let dragging;
+addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drag"); clearTimeout(dragging); dragging = setTimeout(undrag, 300); }); addEventListener("drop", e => { e.preventDefault(); undrag(); dropped(e.dataTransfer).then(f => f.length && add(f)); });
+
+/* recording the Tempest */
+const P = { mode: "pad", input: "", ch: "", note: 36, channel: 1, velocity: 127, hold: .5, most: 10, steps: 16 }; try { Object.assign(P, JSON.parse(localStorage.rec || "{}")); } catch {}
+const keepP = () => { try { localStorage.rec = JSON.stringify(P); } catch {} }, tone = n => ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"][n % 12] + (Math.floor(n / 12) - 1);
+let rec = null;
+const modes = { pad: ["One pad", "Play and record"], beat: ["The beat", "Wait for Play"], sound: ["Any sound", "Wait for a sound"] };
+async function record() {
+  if (rec) return unrecord(); const box = $("rec"), my = rec = { heard: 0, state: "", take: null }; box.hidden = false; box.replaceChildren(h("p", { className: "dim" }, "Looking for audio inputs…"));
+  let L; try { L = await api("inputs"); } catch (e) { if (rec === my) unrecord(); return note(e.message); } if (rec !== my) return;
+  if (!L.length) { unrecord(); return note("This computer has no audio input. Switch your audio interface on and try again."); }
+  const from = h("select", { id: "rin" }, ...L.map(x => h("option", { value: x.id }, x.name))), ch = h("select", { id: "rch" }), one = i => L.find(x => x.id === i);
+  const sides = () => { const n = one(from.value).channels, v = []; for (let i = 1; i < n; i += 2) v.push([i + "," + (i + 1), i + " and " + (i + 1)]); for (let i = 1; i <= n; i++) v.push(["" + i, "only " + i]); ch.replaceChildren(...v.map(([a, b]) => h("option", { value: a }, b))); ch.value = v.some(x => x[0] === P.ch) ? P.ch : v[0][0]; };
+  const open = async () => { P.input = from.value; P.ch = ch.value; keepP(); note(""); try { await api("listen", { input: P.input, channels: P.ch.split(",").map(Number) }); } catch (e) { note(e.message); } };
+  from.value = (one(P.input) || L.find(x => x.usual) || L[0]).id; sides(); from.onchange = () => { sides(); open(); }; ch.onchange = open;
+  const meter = h("div", { className: "bar", id: "meter", role: "meter", ariaLabel: "Level of the input", ariaValueMin: -60, ariaValueMax: 0 }, h("b")), tabs = h("div", { className: "tabs" }), set = h("div", { className: "set" }), told = h("span", { className: "small grow", role: "status", id: "rtold" }), hint = h("p", { className: "small dim", style: "margin:0", id: "rhint" }), go = h("button", { type: "button", className: "main", id: "rgo" }), ear = h("span");
+  const num = (k, t, o) => h("label", {}, t, h("input", { type: "number", value: P[k], id: "r" + k, ...o, onchange: e => { P[k] = Math.min(o.max, Math.max(o.min, +e.target.value || o.min)); e.target.value = P[k]; keepP(); if (k === "note") name(); } })), name = () => { if (P.mode === "pad") $("rnote").title = tone(P.note), ear.textContent = "Note " + P.note + " is " + tone(P.note); };
+  const show = () => {
+    tabs.replaceChildren(...Object.entries(modes).map(([k, [t]]) => h("button", { type: "button", ariaPressed: String(P.mode === k), onclick: () => { P.mode = k; keepP(); show(); } }, t))); const most = () => num("most", "At most, seconds", { min: .1, max: 120, step: .5 });
+    set.replaceChildren(...{ pad: () => [num("note", "Note of the pad", { min: 0, max: 127 }), num("channel", "MIDI channel", { min: 1, max: 16 }), num("velocity", "Velocity", { min: 1, max: 127 }), num("hold", "Hold, seconds", { min: .05, max: 60, step: .1 }), most()], sound: () => [most()],
+      beat: () => [h("label", {}, "Length", h("select", { id: "rsteps", onchange: e => { P.steps = +e.target.value; keepP(); } }, ...[1, 2, 4, 8, 16, 32, 64, 128].map(n => h("option", { value: n, selected: n === P.steps }, n < 16 ? n + (n > 1 ? " steps" : " step") : n / 16 + (n > 16 ? " bars, " : " bar, ") + n + " steps"))))] }[P.mode]()); name(); my.state = "";
+  };
+  box.replaceChildren(h("div", { className: "row" }, h("h2", {}, "Record from the Tempest"), h("span", { className: "grow" }), h("button", { type: "button", className: "plain", ariaLabel: "Close recording", title: "Close", onclick: unrecord }, "✕")), h("div", { className: "set" }, h("label", {}, "Audio input", from), h("label", {}, "The Tempest is on", ch)), meter, tabs, set, hint, h("div", { className: "row" }, told, go)); show(); await open();
+  const busyNow = () => ["waiting", "recording", "working"].includes(my.state);
+  my.again = async () => { const id = my.take?.id; my.take = null; if (id) await act("drop", { id }); my.go(); };
+  my.go = async () => { note(""); try { await api("record", { mode: P.mode, steps: P.steps, most: P.most, pad: { note: P.note, channel: P.channel, velocity: P.velocity, hold: P.hold } }); my.take = null; } catch (e) { note(e.message); } };
+  go.onclick = () => busyNow() ? api("stop", {}) : my.go();
+  my.back = () => { if (my.state === "off") open(); };
+  (async function look() {
+    if (rec !== my) return; try {
+      const r = await api("rec?have=" + my.heard); if (rec !== my) return; my.heard = r.heard; const lv = Math.max(0, Math.min(1, (r.level + 60) / 60)); meter.firstChild.style.width = lv * 100 + "%"; meter.ariaValueNow = Math.round(Math.max(-60, r.level)); meter.classList.toggle("hot", r.clip);
+      if (r.pad && P.mode === "pad" && !busyNow()) { P.note = r.pad.note; P.channel = r.pad.channel; keepP(); show(); }
+      const need = P.mode !== "sound" && !st?.connected, was = my.state; my.state = r.state; const on = busyNow();
+      hint.replaceChildren(r.silent ? "Not a trace of sound from this input. If it stays like this: allow Terminal under System Settings > Privacy & Security > Microphone, then start the app again." : P.mode === "pad" ? h("span", {}, "Hit a pad on the Tempest to choose it, if it sends its pads (System > MIDI Remote Pad Play). ", ear, ".", r.running ? " The beat is running and will be on the recording: stop it to have the pad alone." : "") : P.mode === "beat" ? (r.bpm ? r.bpm.toFixed(1) + " BPM from the Tempest. " : "") + "The take starts when you press Play on the Tempest and has exactly this length, so it can loop." + (r.running && !on ? " The beat is running: stop it first." : "") : "The take starts with the first sound and ends when it is quiet again.");
+      go.textContent = on ? "Stop" : my.take ? "Record another" : modes[P.mode][1]; go.disabled = r.state === "off" || r.state === "working" || !on && (need || running()); go.classList.toggle("main", !on && !(r.state === "done" && my.take));
+      if (r.state === "done" && was !== "done" && was !== "") { my.take = r.take; await poll(true); $("n" + r.take.id)?.closest(".item").scrollIntoView({ block: "nearest" }); }
+      const text = need && !on ? "Connect the Tempest first." : r.state === "waiting" ? { pad: "Playing the pad…", beat: "Ready. Press Play on the Tempest.", sound: "Ready. Waiting for a sound." }[P.mode] : r.state === "recording" ? "Recording, " + secs(r.done) + (P.mode === "beat" && r.of ? " of " + secs(r.of) : "") : r.state === "working" ? "Finding start and end…" : r.text;
+      const t = r.state === "done" && my.take && st.items.find(x => x.id === my.take.id); if (t && !on) { const sig = t.id + t.name + t.slot + r.text; if (told.dataset.sig !== sig) { told.dataset.sig = sig; told.replaceChildren(h("span", { className: "row" }, player("item=" + t.id, t.name), h("span", { className: "grow" }, (r.text ? r.text + " " : "") + t.name + " waits under “To send” for number " + (t.slot + 1) + "."), h("button", { type: "button", onclick: my.again, title: "Throws this take away and records it again" }, "Again"))); } } else { told.dataset.sig = ""; if (told.textContent !== text) told.textContent = text; } told.classList.toggle("bad", !!r.text);
+    } catch (e) { if (rec === my) note(e.message); } setTimeout(look, 120);
+  })();
+}
+function unrecord() { rec = null; $("rec").hidden = true; api("listen", {}).catch(() => 0); }
+$("record").onclick = record; document.addEventListener("visibilitychange", () => document.hidden || rec?.back?.());
+
+/* questions */
+function ask(title, body, yes) {
+  const d = $("ask"); return new Promise(done => {
+    const no = h("button", { type: "button", onclick: () => d.close("") }, yes ? "Cancel" : "Close"), form = h("form", { method: "dialog", onsubmit: e => { e.preventDefault(); d.close("yes"); } }, h("h2", {}, title), ...body, h("div", { className: "row" }, no, yes ? h("button", { className: "main", type: "submit" }, yes) : null));
+    d.replaceChildren(form); d.onclose = () => done(d.returnValue === "yes"); d.returnValue = ""; d.showModal();
+  });
+}
+const say = x => { if (x.kind === "engines") return "Names for the drum engines, 633 to 637"; if (x.kind === "pictures") return "Waveform pictures for " + st.nopic + " sounds"; if (x.kind === "waves") return "Repair " + st.buzz + " factory waveforms that buzz"; const s = st.slots[x.slot], old = s.own || x.slot < st.factory ? s.name : ""; return x.slot + 1 + ": " + (x.kind === "rename" ? old + " gets the name " + x.name : x.kind === "remove" ? old + (s.factory ? " goes, " + s.factory + " comes back" : " is removed") : old && x.name ? x.name + " instead of " + old : x.name || old || "a sound without a name"); };
+$("send").onclick = async () => { const n = st.items.length, ids = st.items.map(x => x.id); if (await ask(n > 1 ? "Send these " + n + " changes to the Tempest?" : "Send this change to the Tempest?", [h("ul", {}, ...st.items.map(x => h("li", {}, say(x)))), h("p", {}, "It takes about " + span(st.cost.seconds + 3) + ". Leave the cable in and the Tempest alone until it is done; sounds can flicker meanwhile."), h("p", { className: "dim small" }, "Factory sounds are never overwritten. If something goes wrong on the way, the sounds stay as they are now.")], "Send")) act("send", { ids }); };
+$("undo").onclick = async () => { if (await ask("Undo the last change on the Tempest?", [h("p", {}, "The Tempest goes back to the sounds it had before the last time you sent something. The space it used is not given back.")], "Undo")) act("undo", {}); };
+async function chop(x) {
+  const s = h("input", { type: "range", min: 0, max: 100, value: 70, id: "many", style: "width:100%" }), t = h("p", { role: "status" }, "Looking for hits…"), pic = wave("whole&item=" + x.id, x.id, { whole: x.whole }), c = pic.querySelector("canvas"); let turn = 0, n = 0;
+  const look = async () => { const my = ++turn; try { const r = await api("hits?item=" + x.id + "&sens=" + s.value / 100); if (my !== turn) return; c.cuts = r.hits.slice(0, -1); n = c.cuts.length; c.redraw(); t.textContent = n < 2 ? "Only one hit found. Move the slider to the right." : n > 64 ? "More than 64 pieces. Move the slider to the left." : n + " pieces, on " + n + " numbers in a row."; } catch (e) { t.textContent = e.message; n = 0; } const go = $("ask").querySelector(".main"); if (go) go.disabled = n < 2 || n > 64; };
+  s.oninput = look; look(); if (await ask("Chop " + (x.name || "this sound") + " at its hits", [pic, h("label", {}, "Fewer or more pieces", s), t, h("p", { className: "dim small" }, "Each piece becomes a sound of its own that you can still cut, rename or take out before you send.")], "Chop")) act("chop", { id: x.id, sens: s.value / 100 });
+}
+$("fix").onclick = () => act("waves", {}); $("engname").onclick = () => act("engines", {}); $("picmake").onclick = () => act("pictures", {});
+$("backup").onclick = () => act("backup", {});
+$("firmware").onclick = async () => { if (await act("firmware", {})) again(); };
+let stopped = false; const again = () => window.tempest ? tempest.show() : location.reload();      // (tempest: the web version, where this window lies inside another page)
+$("quit").onclick = async () => {
+  const n = st ? st.items.length : 0;
+  if (n && !await ask("Quit the sample manager?", [h("p", {}, (n > 1 ? n + " changes wait" : "One change waits") + " to be sent. They are not kept. Nothing on the Tempest changes.")], "Quit")) return;
+  try { await api("quit", {}); } catch (e) { return note(e.message); }
+  stopped = true; document.body.classList.add("stopped"); note("The sample manager has stopped. You can close this window. To use it again, open Tempest Sample Manager.");
+};
+$("clear").onclick = async () => { if (st.items.length < 2 || await ask("Take out all " + st.items.length + " changes?", [h("p", {}, "The Tempest is not affected.")], "Take out")) act("drop", { id: "all" }); };
+$("connect").onclick = () => act(st.connected ? "disconnect" : "connect", {});
+$("restore").onclick = async () => {
+  let L; try { L = await api("backups"); } catch (e) { return note(e.message); } const f = h("input", { type: "file", accept: ".zip", hidden: true }), go = (p, b, r) => { $("ask").close(""); act(p, b, r); }; f.onchange = () => f.files[0] && go("restore", f.files[0], true);
+  ask("Restore from a backup", [h("p", {}, "The backup is compared with the Tempest first. What is missing or different is put under “To send”, where you can take out what you don't want."), h("ul", { id: "baks" }, ...L.map(b => h("li", {}, h("span", {}, b.name.replace(/\.zip$/, "") + ", " + (b.bytes * MB).toFixed(1) + " MB"), h("span", { className: "row" }, h("button", { type: "button", onclick: () => save(b.name) }, "Save a copy"), h("button", { type: "button", onclick: () => go("restore?name=" + encodeURIComponent(b.name), {}) }, "Compare"))))), L.length ? null : h("p", { className: "dim" }, "No backup made yet."), h("button", { type: "button", onclick: () => f.click() }, "Choose a file…"), f].filter(Boolean));
+};
+const save = async n => { try { const u = URL.createObjectURL(new Blob([await api("backup?name=" + encodeURIComponent(n), undefined, "bytes")], { type: "application/zip" })); h("a", { href: u, download: n }).click(); setTimeout(() => URL.revokeObjectURL(u), 60000); } catch (e) { note(e.message); } };
+
+/* keeping up with what happens */
+const running = () => !!(st.job && st.job.running);
+function job(j) {
+  const on = j && j.running; $("job").hidden = !on;
+  if (on) { $("jobtitle").textContent = j.title; $("jobtext").textContent = j.text; $("jobbar").className = j.total ? "bar" : "bar wait"; $("jobbar").firstChild.style.width = j.total ? j.done / j.total * 100 + "%" : ""; const t = Date.now() / 1000 - j.began; $("jobleft").textContent = j.total && j.done / j.total > .03 && t > 2 ? "about " + span(t / j.done * (j.total - j.done)) + " left" : ""; }
+  if (!on && j && lastJob === j.id) { lastJob = null; if (j.error) note(j.title + " did not work: " + j.error); else { const r = j.result || {}; if (window.tempest && r.kind === "backup") save(r.name); note({ sent: r.changed ? "Done. " + (r.count > 1 ? r.count + " changes are" : "The change is") + " on the Tempest, read back and checked." : "The Tempest already had these sounds. Nothing was written.", undone: "Undone. The Tempest has the sounds from before.", backup: "Saved " + r.count + (r.count > 1 ? " sounds" : " sound") + " in “" + r.name + "”. You find it under Restore.", fetched: "Read from the Tempest.", compared: r.different ? r.different + (r.different > 1 ? " sounds are missing or different and wait" : " sound is missing or different and waits") + " under “To send”. " + r.same + " are the same." : "Everything in this backup is already on the Tempest." }[r.kind] || ""); } }
+  if (on) lastJob = j.id;
+}
+async function poll(now) {
+  const r = await api("state?have=" + (st && !now ? st.version : -1));
+  if (r.slots) { const was = st; st = r; if (!was || JSON.stringify([was.slots, was.items]) !== JSON.stringify([r.slots, r.items]) || was.connected !== r.connected || running() !== !!(was.job && was.job.running)) { for (const s of r.slots) s.known = 0; if ($("list").querySelector(".over") == null) list(); detail(); } items(); bars(); }
+  else if (st) st.job = r.job;
+  job(r.job);
+}
+matchMedia("(prefers-color-scheme:dark)").onchange = () => { for (const c of document.querySelectorAll("canvas")) c.redraw?.(); };
+$("note").lastChild.onclick = () => note(""); $("q").oninput = () => { list(); $("list").scrollTop = 0; };
+(async function loop() { if (stopped) return; try { await poll(); } catch (e) { if (!stopped) note(e.message); } setTimeout(loop, st && running() ? 300 : 1200); })();
+}
+</script>
+</body>
+</html>
