@@ -28,7 +28,7 @@
 
 New life for the Dave Smith Instruments / Sequential **Tempest** drum machine. Your own sounds first of all: up to 168 of them next to the 464 factory samples, or in place of factory ones, over USB, without opening it, with their names on the display. Then filters, drum synth engines and more modulation.
 
-Version 0.9.1, a **beta**, by smallmargin. What is new: [CHANGELOG.md](CHANGELOG.md).
+Version 0.9.2, a **beta**, by smallmargin. What is new: [CHANGELOG.md](CHANGELOG.md).
 
 > [!IMPORTANT]
 > **This is a beta, and it will change.** Anything Afterstorm adds can still be changed, moved or taken out again from one version to the next: pages, names of knobs, what a setting does, the numbers of the drum engines. A sound or project that uses these additions may then need to be set again. Keep copies of your projects and of your own samples on the computer.
@@ -41,7 +41,7 @@ Version 0.9.1, a **beta**, by smallmargin. What is new: [CHANGELOG.md](CHANGELOG
 ## What you need
 - A Tempest, and a USB cable straight to the computer.
 - The official update from [Sequential's support page](https://sequential.com/support/), with Main OS 1.5.0.2 and SAM 1.1. It is not in this repository: the changed firmware is made on your computer from your own copy.
-- For the web page: Chrome. For the application: a Mac with Python 3.
+- The sample manager. As a web page there is nothing to install: open https://smallmargin.github.io/afterstorm-web/ in Chrome on a computer. It has been tried on a Mac, not yet on Windows or Linux. On Windows the page hands you one of the two firmware files to send with MIDI-OX, because Chrome there cannot send it; on Linux a long MIDI message can lose parts on its way, so the page tells you to go by the Tempest's screen. As the application it needs a Mac with Python 3.
 
 ## What you get
 **Samples**
@@ -67,7 +67,7 @@ Your sounds and projects load, play and save as before, and there is a [way back
 ## Parts
 | Folder | What |
 |---|---|
-| [`tools/sample_manager`](tools/sample_manager) | the sample manager: application for the Mac, and the same as a web page |
+| [`tools/sample_manager`](tools/sample_manager) | the sample manager: application for the Mac, and the same as a [web page](https://smallmargin.github.io/afterstorm-web/) |
 | [`tools/patcher`](tools/patcher) | makes the changed firmware from your copy of the official update |
 | `tools/*.py` | reading, writing and converting sounds, used by the sample manager |
 | [`analysis/firmware`](analysis/firmware) | the source of the changed firmware, and how to build and check it yourself |

@@ -25,6 +25,7 @@ window.tempest = {
 
 /* what the program asks of this page */
 let midi = null, inp = null, out = null, lock = null, gone = false;
+const WINDOWS = /^win/i.test(navigator.userAgentData?.platform || navigator.platform || ""), LONGEST = 256 * 1024;      // Chrome on Windows drops a longer MIDI message without a word (kSysExSizeLimit in its midi_manager_win.cc); the window has no button for such a file there, this is the second lock
 const close = () => { if (inp) { inp.onmidimessage = null; inp.close(); } if (out) out.close(); inp = out = null; };
 const calls = {
   async open({ name }) {
@@ -33,7 +34,8 @@ const calls = {
     try { await i.open(); await o.open(); } catch { throw Error("Another program uses the Tempest. Close it, then try again."); }
     inp = i; out = o; gone = false; i.onmidimessage = e => put(0, e.data.slice()); midi.onstatechange = e => { if (out && e.port.name === out.name && e.port.state === "disconnected") gone = true; }; return { found: true };
   },
-  async send(_, body) { try { out.send(body); } catch (e) { throw Error("Nothing was sent, the browser refused it (" + e.message + "). Connect the Tempest again, then try once more."); } return {}; },
+  async send(_, body) { if (WINDOWS && body.length > LONGEST) throw Error("Nothing was sent: Chrome on Windows passes on no MIDI message longer than 256 KB. Save the files and send this one with MIDI-OX, as the window says.");
+    try { out.send(body); } catch (e) { throw Error("Nothing was sent, the browser refused it (" + e.message + "). Connect the Tempest again, then try once more."); } return {}; },
   async there() { return { gone }; },
   async awake({ on }) {
     if (!on) { sending = false; lock?.release().catch(() => 0); lock = null; return {}; }

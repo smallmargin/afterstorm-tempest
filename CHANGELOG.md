@@ -2,7 +2,16 @@
 
 **Every version before 1.0 is a beta.** What Afterstorm adds can still be changed, moved or taken out again from one version to the next, and a sound or project that uses it may then need to be set again. This list says so each time, under "Changed" or "Removed".
 
-Numbers: 0.9.1 repairs 0.9. So far Afterstorm has run on one Tempest, the author's. It becomes 1.0 once other owners have run it on theirs without new problems. New features after that count as 1.1, 1.2 and so on.
+Numbers: 0.9.1 and 0.9.2 repair 0.9. So far Afterstorm has run on one Tempest, the author's. It becomes 1.0 once other owners have run it on theirs without new problems. New features after that count as 1.1, 1.2 and so on.
+
+## 0.9.2, beta, 2 January 2027
+Small repairs. The firmware for the Tempest is the same as in 0.9.
+
+- The sample manager as a web page is online: https://smallmargin.github.io/afterstorm-web/ For Chrome on a computer; tried on a Mac, not yet on Windows or Linux.
+- On Windows the web page no longer offers to send the main system's file. Chrome on Windows, as it comes, passes on no MIDI message that long, and the page of 0.9.1 said "Sent" although nothing had left the browser. Now the page says so at once, gives you the files and tells you how to send that one with MIDI-OX, and goes on after "Check the Tempest". This comes from reading Chrome's source; nobody has tried the page on Windows yet.
+- On Linux the web page now says that it has not been tried there, that a long MIDI message can lose parts on its way to the Tempest, and that after each firmware file the Tempest's screen counts, not the page.
+- In the note of which firmware files were sent, a step counts only if it holds the date and time that the sample manager wrote there.
+- An unfinished safety copy that is larger than the Tempest's sample memory is refused and left as it is. Before, it could be taken for a complete copy.
 
 ## 0.9.1, beta, 2 January 2027
 Repairs. The firmware for the Tempest is the same as in 0.9.

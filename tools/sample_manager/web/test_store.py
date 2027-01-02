@@ -3,7 +3,7 @@
 
   python3 test_store.py
 """
-import hashlib, json, os, shutil, sys, tempfile, types
+import hashlib, json, os, shutil, sys, tempfile, types, time
 HERE = os.path.dirname(os.path.abspath(__file__)); SM = os.path.dirname(HERE); sys.path[:0] = [HERE, SM, os.path.dirname(SM), os.path.join(os.path.dirname(SM), "patcher")]
 OK = True
 def say(what, ok, more=""):
@@ -55,7 +55,7 @@ def migration(s, web, first):
     def saved():
         try: web.stored(); return True
         except OSError: return False
-    s.files.clear(); tab(); m = start(); [m.official(n, b) for n, b in org.items()]; m.sent["1"] = "x"; m.keep(); say("firmware files made in the page: in the store", m.made() and saved() and sum(n.endswith(("chip.syx", "main.syx")) for n in s.files) == 6, sorted(s.files))
+    s.files.clear(); tab(); m = start(); [m.official(n, b) for n, b in org.items()]; m.sent["1"] = time.strftime("%Y-%m-%d %H:%M:%S"); m.keep(); say("firmware files made in the page: in the store", m.made() and saved() and sum(n.endswith(("chip.syx", "main.syx")) for n in s.files) == 6, sorted(s.files))
     bad = next(n for n in s.files if n.endswith("2_new-main.syx")); s.files[bad] = b"damaged"; s.files[os.path.join(os.path.dirname(bad), "mine.txt")] = b"mine"; old.update(s.files)
     kept = lambda: all(s.files.get(n) == b for n, b in old.items() if not n.endswith("steps.json")) and not any(w == "delete" for w, _ in s.log); again = lambda: (tab(), start())[1]
     tab(); s.bad = 10 ** 6; m = start(); full = saved(); say("one of them is damaged, and the store is full while they are made anew: the page has them, the store says that it can't, and everything the store had is still there", m.made() and not full and kept(), (m.made(), full, sorted(s.files)))

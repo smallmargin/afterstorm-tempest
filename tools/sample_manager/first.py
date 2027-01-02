@@ -86,7 +86,11 @@ class Setup(Jobs):
         """What is remembered as sent (see firmware). Anything that this program would not have written itself counts as no record: then nothing counts as sent."""
         try: r = json.load(open(s.memo, encoding="utf-8"))
         except (OSError, ValueError, RecursionError): r = None
-        good = isinstance(r, dict) and set(r) <= {"patch", *"1234"} and all(isinstance(v, str) and v for v in r.values()) and "patch" in r and not (set(r) & set("12") and set(r) & set("34"))      # (never both directions at once)
+        def when(v):                                           # a step is remembered by its time, as firmware writes it
+            if not isinstance(v, str) or not re.fullmatch("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-5][0-9]", v): return False
+            try: time.strptime(v, "%Y-%m-%d %H:%M:%S"); return True              # (this alone would take seconds 60 and 61)
+            except ValueError: return False
+        good = isinstance(r, dict) and set(r) <= {"patch", *"1234"} and isinstance(r.get("patch"), str) and r["patch"] and all(when(v) for k, v in r.items() if k != "patch") and not (set(r) & set("12") and set(r) & set("34"))      # (never both directions at once)
         return r if good else dict(patch="")
     def ours(s, name):
         """Is this the name of a folder that build makes for this very firmware?"""
@@ -259,8 +263,9 @@ class Setup(Jobs):
         except OSError:
             if os.path.islink(s.part): raise bad
             raise
-        now = os.fstat(fd)
-        if not stat.S_ISREG(now.st_mode) or now.st_nlink > 1 or not os.path.samestat(now, os.lstat(s.part)): os.close(fd); raise bad      # (looked at once more, now that it is open)
+        try: now = os.fstat(fd); fine = stat.S_ISREG(now.st_mode) and now.st_nlink == 1 and os.path.samestat(now, os.lstat(s.part))      # (looked at once more, now that it is open)
+        except OSError: fine = False
+        if not fine: os.close(fd); raise bad
         return os.fdopen(fd, "r+b")
     def copy(s):
         """The whole sample memory, page by page. What is there already is kept; the last page is read again."""
@@ -272,14 +277,14 @@ class Setup(Jobs):
                 try: F.sync(link)
                 except F.LinkError: raise Problem("The Tempest does not answer. Are both files installed, and was it restarted?")
                 with s.partial() as f:
+                    if f.seek(0, 2) > 2 * s.size: raise Problem("The file %s is larger than a Tempest's sample memory, so it is not an unfinished copy of this program. Nothing in it was changed. Move it away, then press the button again." % s.part)
                     done = max(0, f.seek(0, 2) // (2 * PAGE) - 1); f.truncate(2 * PAGE * done)
                     for p in range(done, n):
                         s.stopped(); s.say("Copying the sample memory", p, n); f.seek(2 * PAGE * p); f.write(s.read(link, p)); f.flush()
                         if p % 16 == 15: os.fsync(f.fileno())
-                    os.fsync(f.fileno()); s.check(link, f, n)
-                digest = hashlib.sha256()
-                with open(s.part, "rb") as f:
-                    for b in iter(lambda: f.read(1 << 20), b""): digest.update(b)
+                    os.fsync(f.fileno()); s.check(link, f, n); digest, size = hashlib.sha256(), 0; f.seek(0)
+                    for b in iter(lambda: f.read(1 << 20), b""): digest.update(b); size += len(b)
+                    if size != 2 * s.size: raise Problem("The copy has not the size of a Tempest's sample memory, so it was not kept. Press the button again.")
                 write(os.path.join(s.dir, "SHA256SUMS.txt"), ("%s  %s\n" % (digest.hexdigest(), os.path.basename(s.full))).encode()); os.replace(s.part, s.full); stored()          # (only now the computer may sleep and the tab be closed)
         except F.LinkError as e: raise Problem("The connection was lost (%s). Press the button again: the copy goes on where it stopped." % e)
         finally: close(link)
